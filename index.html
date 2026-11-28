@@ -1414,6 +1414,12 @@ function PdfInstall({s,mut,close}){
   ${sel.length>0&&bad>0&&html`<p class="mt-3 text-sm text-bad" role="alert">${bad} ${bad===1?'linha precisa':'linhas precisam'} de correção antes de aplicar.</p>`}
   <div class="mt-5 flex justify-end gap-2"><${Btn} on=${close}>Cancelar<//><button type="button" onClick=${apply} disabled=${!sel.length||bad>0} class=${'rounded-md bg-accent px-4 py-2 font-medium text-onaccent '+(!sel.length||bad>0?'opacity-50':'')}>Aplicar ${sel.length} ${sel.length===1?'instalação':'instalações'}</button></div>`}
 
+function BackTop(){
+ const [on,setOn]=useState(false);
+ useEffect(()=>{const f=()=>setOn((window.scrollY||document.documentElement.scrollTop||0)>300);f();window.addEventListener('scroll',f,{passive:true});return()=>window.removeEventListener('scroll',f)},[]);
+ if(!on)return null;
+ return html`<button type="button" aria-label="Voltar ao topo" title="Voltar ao topo" onClick=${()=>{try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){window.scrollTo(0,0)}}} class="fixed bottom-5 right-5 z-10 grid h-12 w-12 place-items-center rounded-full bg-accent text-onaccent shadow-lg ring-1 ring-black/20 hover:brightness-95 focus:outline-none focus:ring-2 focus:ring-ink"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></button>`}
+
 function Relatorios({s}){
  const [per,setPer]=useState('365');const [from,setFrom]=useState('');const [to,setTo]=useState('');const [pl,setPl]=useState('');const [msg,setMsg]=useState('');const [box,setBox]=useState('');const [dl,setDl]=useState(null);const [busy,setBusy]=useState('');
  useEffect(()=>{let ok=true;try{if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{if(ok)setDl(d||false)},()=>{if(ok)setDl(false)});else setDl(false)}catch(e){setDl(false)}return()=>{ok=false}},[]);
@@ -1593,6 +1599,7 @@ function App({init,sync,remote}={}){
     ${tab==='usr'&&adm&&sync&&html`<${Usuarios} sb=${sync.sb} me=${sync.email}/>`}
     <footer class="mt-10 text-xs text-mute">${sync?'Dados salvos no Supabase e compartilhados com os usuários autorizados.':'Dados salvos neste navegador.'} ${dl&&html`<button class="underline mr-3" onClick=${exportBk}>Exportar backup</button>`}${adm&&html`<label class="underline cursor-pointer mr-3">Importar backup<input type="file" accept=".json,application/json" class="sr-only" onChange=${pickBk}/></label>`}${bmsg&&html`<span class="mr-3" role="status">${bmsg}</span>`}${bk&&html`<span class="mr-3">Substituir todos os dados atuais por ${bk.name} (${bk.v} veículos, ${bk.t} pneus)? <button class="underline text-bad" onClick=${()=>{setS(migrate(JSON.parse(JSON.stringify(bk.d))));setBk(null);setBmsg('Backup importado.')}}>Sim, substituir</button> <button class="underline" onClick=${()=>setBk(null)}>Cancelar</button></span>`}${!adm?'':conf?html`${sync?'Apagar os dados de TODOS os usuários?':'Apagar todos os pneus, veículos e histórico?'} <button class="underline text-bad" onClick=${()=>{setS(fresh());setConf(false)}}>Sim, apagar tudo</button> <button class="underline" onClick=${()=>setConf(false)}>Cancelar</button>`:html`<button class="underline" onClick=${()=>setConf(true)}>Apagar todos os dados</button>`}</footer>
    </main></div>
+  <${BackTop}/>
   ${m&&html`<${Modal} title=${titles[m.k]} close=${close} wide=${m.k==='vinfo'||m.k==='tire'||m.k==='importxml'||m.k==='pdfinst'}>
    ${m.k==='tire'&&html`<${TireForm} init=${m.t} s=${s} mut=${mut} close=${close}/>`}
    ${m.k==='importxml'&&html`<${ImportXml} s=${s} mut=${mut} close=${close}/>`}
