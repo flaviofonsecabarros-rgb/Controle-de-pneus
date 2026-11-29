@@ -75,6 +75,11 @@ const sidesOf=a=>a.type==='est'?['']:a.dual?['Esquerdo Externo','Esquerdo Intern
 const posOf=v=>((v&&v.axles)||[]).flatMap(a=>sidesOf(a).map(sd=>({key:sd?a.name+' · '+sd:a.name,axle:a,side:sd})));
 const posList=(s,plate)=>posOf(s.vehicles.find(x=>x.plate===plate)).map(p=>[p.key,p.key]);
 const defAxles=()=>[{id:'a1',name:'Eixo 1',type:'dir',dual:false},{id:'a2',name:'Eixo 2',type:'tr',dual:true},{id:'a3',name:'Estepe',type:'est',dual:false}];
+const MAXEST=2;
+const spareName=axs=>{if(!axs.some(a=>a.name==='Estepe'))return 'Estepe';let k=2;while(axs.some(a=>a.name==='Estepe '+k))k++;return 'Estepe '+k};
+const withSpares=(axs,n)=>{let L=[...axs];const es=()=>L.filter(a=>a.type==='est');
+ while(es().length<n)L.push({id:'a'+Date.now()+Math.random().toString(36).slice(2,6),name:spareName(L),type:'est',dual:false});
+ while(es().length>n){const last=es().slice(-1)[0];L=L.filter(a=>a!==last)}return L};
 const LEG={'Dianteiro Esquerdo':'Eixo 1 · Esquerdo','Dianteiro Direito':'Eixo 1 · Direito','Tração Esquerdo Externo':'Eixo 2 · Esquerdo Externo','Tração Esquerdo Interno':'Eixo 2 · Esquerdo Interno','Tração Direito Interno':'Eixo 2 · Direito Interno','Tração Direito Externo':'Eixo 2 · Direito Externo','Estepe':'Estepe'};
 const migrate=s=>{(s.vehicles||[]).forEach(v=>{if(!v.kind)v.kind='veiculo'});s.tires.forEach(t=>{if(t.brand)t.brand=String(t.brand).toUpperCase()});if(!s.services)s.services=[];if(!s.fuel)s.fuel=[];if(!s.fuelPrices)s.fuelPrices={};if(!s.cc)s.cc=[];if(!s.alloc)s.alloc=[];s.tires.sort(byId);s.vehicles.sort(byPlate);if(s.vehicles.every(v=>v.axles))return s;s.vehicles.forEach(v=>{if(!v.axles)v.axles=defAxles()});const m=x=>x&&x.split(' ⇄ ').map(p=>p.split(' → ').map(q=>LEG[q]||q).join(' → ')).join(' ⇄ ');s.tires.forEach(t=>{if(t.pos)t.pos=LEG[t.pos]||t.pos});s.history.forEach(h=>{h.pos=m(h.pos)});return s};
 const fresh=()=>migrate(JSON.parse(JSON.stringify(seed)));
@@ -383,25 +388,29 @@ let FLEET_SEL='';
 const EMPRESAS=['RAF INFRAESTRUTURA LTDA','AMETA ENGENHARIA LTDA'];
 const empAll=s=>[...new Set((s.vehicles||[]).map(v=>v.empresa).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
 function VehicleForm({s,mut,close,kind,init}){
- const [f,u]=useF(init?{kind:init.kind||'veiculo',plate:init.plate,model:init.model,km:String(init.km),cc:'',empresa:init.empresa||''}:{kind:kind==='equipamento'?'equipamento':kind==='implemento'?'implemento':'veiculo',plate:'',model:'',km:'',cc:'',empresa:''});const [err,setE]=useState('');
+ const [f,u]=useF(init?{kind:init.kind||'veiculo',plate:init.plate,model:init.model,km:String(init.km),cc:'',empresa:init.empresa||'',spares:String((init.axles||[]).filter(a=>a.type==='est').length)}:{kind:kind==='equipamento'?'equipamento':kind==='implemento'?'implemento':'veiculo',plate:'',model:'',km:'',cc:'',empresa:'',spares:'1'});const [err,setE]=useState('');
  const eq=f.kind==='equipamento',imp=f.kind==='implemento';
  const save=()=>{const p=f.plate.trim().toUpperCase(),o=init.plate;
   if(!p||!f.model.trim())return setE(eq||imp?'Informe a identificação e o modelo.':'Informe placa e modelo.');
   if(p!==o&&s.vehicles.some(v=>v.plate===p))return setE(eq||imp?'Essa identificação já está cadastrada.':'Essa placa já está cadastrada.');
   if(!imp&&(f.km===''||+f.km<0))return setE(eq?'Informe o horímetro atual.':'Informe a quilometragem atual.');
+  const nSp=+f.spares,cur=s.vehicles.find(x=>x.plate===o),esAx=((cur&&cur.axles)||[]).filter(a=>a.type==='est');
+  const occ=esAx.slice(nSp).find(a=>s.tires.some(t=>t.status==='uso'&&t.plate===o&&t.pos===a.name));
+  if(occ)return setE('Retire o pneu do '+occ.name+' antes de reduzir a quantidade de estepes.');
   const bad=imp?null:s.tires.find(t=>t.status==='uso'&&t.plate===o&&t.kmIn!=null&&t.kmIn>+f.km);
   if(bad)return setE((eq?'O horímetro':'O km')+' não pode ficar menor que o do pneu '+bad.id+' quando foi instalado ('+N(bad.kmIn)+').');
-  mut(n=>{const v=n.vehicles.find(x=>x.plate===o);if(!v)return;v.model=f.model.trim();v.empresa=f.empresa.trim().toUpperCase();v.km=imp?0:+f.km;v.kind=f.kind;
+  mut(n=>{const v=n.vehicles.find(x=>x.plate===o);if(!v)return;v.model=f.model.trim();v.empresa=f.empresa.trim().toUpperCase();v.km=imp?0:+f.km;v.kind=f.kind;v.axles=withSpares(v.axles||[],nSp);
    if(p!==o){v.plate=p;['tires','history','services','fuel','alloc'].forEach(k=>(n[k]||[]).forEach(x=>{if(x.plate===o)x.plate=p}));n.vehicles.sort(byPlate)}});
   FLEET_SEL=p;close()};
  const sub=()=>{if(init)return save();const p=f.plate.trim().toUpperCase();
   if(!p||!f.model.trim())return setE(eq||imp?'Informe a identificação e o modelo.':'Informe placa e modelo.');
   if(s.vehicles.some(v=>v.plate===p))return setE(eq||imp?'Essa identificação já está cadastrada.':'Essa placa já está cadastrada.');
   if(!imp&&(f.km===''||+f.km<0))return setE(eq?'Informe o horímetro atual.':'Informe a quilometragem atual.');
-  mut(n=>{n.vehicles.push({plate:p,model:f.model.trim(),km:imp?0:+f.km,kind:f.kind,empresa:f.empresa.trim().toUpperCase(),axles:defAxles()});n.vehicles.sort(byPlate);if(f.cc){n.alloc=n.alloc||[];n.alloc.push({id:Math.max(0,...n.alloc.map(a=>a.id))+1,plate:p,cc:f.cc,date:'',note:'Cadastro inicial'})}});close()};
+  mut(n=>{n.vehicles.push({plate:p,model:f.model.trim(),km:imp?0:+f.km,kind:f.kind,empresa:f.empresa.trim().toUpperCase(),axles:withSpares(defAxles(),+f.spares)});n.vehicles.sort(byPlate);if(f.cc){n.alloc=n.alloc||[];n.alloc.push({id:Math.max(0,...n.alloc.map(a=>a.id))+1,plate:p,cc:f.cc,date:'',note:'Cadastro inicial'})}});close()};
  return html`<div class="grid gap-3"><${Fld} l="Tipo de cadastro"><${Sel} v=${f.kind} on=${u('kind')} opts=${[['veiculo','Veículo (conta quilometragem, km)'],['equipamento','Equipamento (conta horímetro, horas)'],['implemento','Implemento (sem km nem horímetro, conta por tempo)']]}/><//>
   <${Fld} l=${eq||imp?'Identificação / patrimônio':'Placa'}><${Inp} v=${f.plate} on=${u('plate')} ph=${eq?'EQ-001':imp?'IMP-001':'ABC-1D23'}/><//><${Fld} l="Modelo"><${Inp} v=${f.model} on=${u('model')}/><//>
   <${Fld} l="Empresa responsável (opcional)"><${Sel} v=${f.empresa} on=${u('empresa')} opts=${[['','Não informada'],...EMPRESAS.map(x=>[x,x]),...(f.empresa&&!EMPRESAS.includes(f.empresa)?[[f.empresa,f.empresa+' (cadastro anterior)']]:[])]}/><//>
+  <${Fld} l="Estepes (até 2)"><${Sel} v=${f.spares} on=${u('spares')} opts=${[['0','Sem estepe'],['1','1 estepe'],['2','2 estepes'],...(+f.spares>MAXEST?[[f.spares,f.spares+' estepes (cadastro anterior)']]:[])]}/><//>
   ${!imp&&html`<${Fld} l=${eq?'Horímetro atual (h)':'Km atual'}><${Inp} type="number" step=${eq?'0.1':'1'} v=${f.km} on=${u('km')}/><//>`}${!init&&ccAll(s).length>0&&html`<${Fld} l="Centro de custo (opcional)"><${Sel} v=${f.cc} on=${u('cc')} opts=${[['','Sem centro de custo'],...ccAll(s).map(c=>[c.id,c.name])]}/><//>`}</div>
   ${init&&html`<p class="mt-3 rounded-md border border-line bg-bg p-3 text-xs text-mute">Ao mudar a placa ou identificação, todos os pneus, abastecimentos, serviços, histórico e transferências dessa unidade acompanham o novo nome. Mudar o tipo troca a unidade de medida (km ou horas) nas telas; os números já lançados não são convertidos.</p>`}
   <p class="mt-2 text-xs text-mute">${imp?'Implementos (carretas, reboques, pranchas) não têm km nem horímetro. A duração dos pneus é calculada pelos dias entre a instalação e a retirada, e a idade do pneu vem do DOT.':eq?'Equipamentos usam horímetro (horas de trabalho) no lugar da quilometragem em instalações, trocas, serviços e abastecimentos.':'Veículos usam quilometragem (km).'}</p>
@@ -823,6 +832,7 @@ function Aplicacao({s,mut,setM,initPlate}){
  const add=()=>{const nm=f.name.trim();
   if(!nm)return setE('Dê um nome ao eixo (ex.: Eixo 3).');
   if(v.axles.some(a=>a.name.toLowerCase()===nm.toLowerCase()))return setE('Já existe um eixo com esse nome neste veículo.');
+  if(f.type==='est'&&v.axles.filter(a=>a.type==='est').length>=MAXEST)return setE('Cada veículo pode ter no máximo '+MAXEST+' estepes.');
   mut(n=>{n.vehicles.find(x=>x.plate===v.plate).axles.push({id:'a'+Date.now(),name:nm,type:f.type,dual:f.type!=='est'&&f.dual==='1'})});setF({name:'',type:'dir',dual:'0'});setE('')};
  const rm=a=>{if(posOf({axles:[a]}).some(p=>tireAt(p.key)))return setE('Retire os pneus do '+a.name+' antes de excluir o eixo.');
   mut(n=>{const x=n.vehicles.find(y=>y.plate===v.plate);x.axles=x.axles.filter(z=>z.id!==a.id)});setE('')};
