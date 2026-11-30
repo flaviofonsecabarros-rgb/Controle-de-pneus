@@ -1785,7 +1785,7 @@ function NovaSenha({done,sair}){
   <button type="submit" disabled=${busy} class="mt-4 w-full rounded-md bg-brand px-4 py-2 font-medium text-onbrand disabled:opacity-60">${busy?'Aguarde…':'Salvar nova senha'}</button>
   <button type="button" class="mt-3 text-sm underline" onClick=${sair}>Cancelar e sair</button></form></div>`}
 function Usuarios({sb,me}){
- const [rows,setRows]=useState(null);const [err,setErr]=useState('');const [msg,setMsg]=useState('');const [busy,setBusy]=useState(false);const [cd,setCd]=useState('');
+ const [rows,setRows]=useState(null);const [err,setErr]=useState('');const [msg,setMsg]=useState('');const [busy,setBusy]=useState(false);const [cd,setCd]=useState('');const [pwFor,setPwFor]=useState('');const [np,setNp]=useState({a:'',b:''});
  const [f,setF]=useState({nome:'',email:'',perfil:'operador'});
  const load=async()=>{const r=await sb.from('usuarios_autorizados').select('email,nome,perfil,ativo').order('nome',{ascending:true});if(r.error)return setErr('Não foi possível carregar: '+r.error.message);setRows(r.data||[])};
  useEffect(()=>{load()},[]);
@@ -1797,6 +1797,11 @@ function Usuarios({sb,me}){
   if(await run(sb.from('usuarios_autorizados').insert({email:em,nome:f.nome.trim(),perfil:f.perfil}),'Usuário incluído. Peça para ele abrir o sistema e clicar em "Primeiro acesso? Criar conta", usando este e-mail.'))setF({nome:'',email:'',perfil:'operador'})};
  const upd=(email,patch)=>run(sb.from('usuarios_autorizados').update(patch).eq('email',email),'Alteração salva.');
  const del=async email=>{setCd('');await run(sb.from('usuarios_autorizados').delete().eq('email',email),'Usuário removido do sistema.')};
+ const setPass=async e=>{e.preventDefault();if(busy)return;setMsg('');if(np.a.length<8)return setErr('A senha precisa ter pelo menos 8 caracteres.');if(np.a!==np.b)return setErr('As senhas não conferem.');setErr('');setBusy(true);
+  let r;try{r=await sb.functions.invoke('admin-set-password',{body:{email:pwFor,password:np.a}})}catch(x){r={error:x}}setBusy(false);
+  let m='';if(r.data&&r.data.error)m=r.data.error;else if(r.error){try{const j=await r.error.context.json();m=j.error||j.message||''}catch(_){}m=m||r.error.message||'erro desconhecido'}
+  if(m)return setErr(/requested function|not_found|failed to send|relay/i.test(m)?'A função de troca de senha ainda não foi publicada no Supabase. Siga o passo a passo do arquivo supabase/README.md.':'Não foi possível trocar a senha: '+m);
+  setMsg('Senha de '+pwFor+' alterada. Informe a nova senha à pessoa e peça para trocá-la no primeiro acesso.');setPwFor('');setNp({a:'',b:''})};
  const mine=(me||'').toLowerCase();
  return html`<div class="grid gap-5">
   <div class="grid gap-3 md:grid-cols-3">${Object.keys(PERF).map(k=>html`<div key=${k} class="rounded-md border border-line bg-panel p-4"><div class="font-head text-xl font-semibold">${PERF[k]}</div><p class="mt-1 text-sm text-mute">${PDESC[k]}</p></div>`)}</div>
@@ -1808,12 +1813,17 @@ function Usuarios({sb,me}){
     <button type="submit" disabled=${busy} class="rounded-md bg-brand px-4 py-2 font-medium text-onbrand disabled:opacity-60">Autorizar</button></div>
    ${err&&html`<p class="mt-3 text-sm text-bad" role="alert">${err}</p>`}${msg&&html`<p class="mt-3 text-sm" role="status">${msg}</p>`}</form>
   <div class="overflow-x-auto rounded-lg border border-line bg-panel"><table class="tbl w-full text-sm whitespace-nowrap"><thead><tr class="text-left text-mute">${['Nome','E-mail','Perfil','Ativo',''].map(c=>html`<th key=${c} class="font-medium px-3 py-2">${c}</th>`)}</tr></thead><tbody>
-   ${(rows||[]).map(u=>{const eu=u.email===mine;return html`<tr key=${u.email} class="border-t border-line"><td class="px-3 py-2 font-semibold">${u.nome||'—'}${eu&&html` <span class="ml-1 rounded border border-line px-1.5 text-xs font-normal text-mute">você</span>`}</td><td class="px-3 py-2">${u.email}</td>
+   ${(rows||[]).map(u=>{const eu=u.email===mine;return html`<${React.Fragment} key=${u.email}><tr class="border-t border-line"><td class="px-3 py-2 font-semibold">${u.nome||'—'}${eu&&html` <span class="ml-1 rounded border border-line px-1.5 text-xs font-normal text-mute">você</span>`}</td><td class="px-3 py-2">${u.email}</td>
     <td class="px-3 py-2"><select aria-label=${'Perfil de '+u.email} disabled=${busy||eu} class=${IN+' !mt-0 !py-1'} value=${u.perfil} onChange=${e=>upd(u.email,{perfil:e.target.value})}>${Object.keys(PERF).map(k=>html`<option key=${k} value=${k}>${PERF[k]}</option>`)}</select></td>
     <td class="px-3 py-2"><input type="checkbox" aria-label=${'Ativo: '+u.email} disabled=${busy||eu} checked=${u.ativo} onChange=${e=>upd(u.email,{ativo:e.target.checked})}/></td>
-    <td class="px-3 py-2 text-right">${eu?'':cd===u.email?html`Remover? <button class="underline text-bad" onClick=${()=>del(u.email)}>Sim</button> <button class="underline" onClick=${()=>setCd('')}>Não</button>`:html`<button class="underline" onClick=${()=>setCd(u.email)}>Remover</button>`}</td></tr>`})}
+    <td class="px-3 py-2 text-right"><button class="mr-3 underline" onClick=${()=>{setPwFor(pwFor===u.email?'':u.email);setNp({a:'',b:''});setErr('');setMsg('')}}>Trocar senha</button>${eu?'':cd===u.email?html`Remover? <button class="underline text-bad" onClick=${()=>del(u.email)}>Sim</button> <button class="underline" onClick=${()=>setCd('')}>Não</button>`:html`<button class="underline" onClick=${()=>setCd(u.email)}>Remover</button>`}</td></tr>
+    ${pwFor===u.email&&html`<tr class="border-t border-line bg-bg"><td colspan="5" class="px-3 py-3"><form onSubmit=${setPass} class="grid items-end gap-3 md:grid-cols-4"><div class="text-sm font-medium md:col-span-4">Nova senha para ${u.nome||u.email}</div>
+     <label class="text-sm font-medium">Nova senha<input type="password" autocomplete="new-password" class=${IN} value=${np.a} onChange=${e=>setNp({...np,a:e.target.value})}/></label>
+     <label class="text-sm font-medium">Repita a nova senha<input type="password" autocomplete="new-password" class=${IN} value=${np.b} onChange=${e=>setNp({...np,b:e.target.value})}/></label>
+     <button type="submit" disabled=${busy} class="rounded-md bg-brand px-4 py-2 font-medium text-onbrand disabled:opacity-60">Salvar senha</button>
+     <button type="button" class="text-sm underline" onClick=${()=>{setPwFor('');setNp({a:'',b:''})}}>Cancelar</button></form></td></tr>`}<//>`})}
   </tbody></table>${rows&&!rows.length&&html`<p class="p-4 text-sm text-mute">Nenhum usuário cadastrado.</p>`}${!rows&&html`<p class="p-4 text-sm text-mute">Carregando…</p>`}</div>
-  <p class="text-sm text-mute">Desativar bloqueia o acesso sem apagar o usuário. A senha de cada pessoa é criada por ela mesma no primeiro acesso; para redefinir uma senha, use Authentication → Users no painel do Supabase.</p></div>`}
+  <p class="text-sm text-mute">Desativar bloqueia o acesso sem apagar o usuário. A senha de cada pessoa é criada por ela mesma no primeiro acesso. Para definir uma nova senha, use o botão Trocar senha (precisa da função publicada no Supabase, veja supabase/README.md) ou Authentication → Users no painel do Supabase.</p></div>`}
 function AcessosPainel({sync,go}){
  const adm=sync.role==='administrador';const [rows,setRows]=useState(null);const [err,setErr]=useState('');
  useEffect(()=>{let ok=true;(async()=>{try{const r=await sync.sb.from('usuarios_autorizados').select('email,nome,perfil,ativo').order('nome',{ascending:true});if(!ok)return;if(r.error)return setErr('Não foi possível carregar os usuários.');setRows(r.data||[])}catch(e){if(ok)setErr('Não foi possível carregar os usuários.')}})();return()=>{ok=false}},[]);
