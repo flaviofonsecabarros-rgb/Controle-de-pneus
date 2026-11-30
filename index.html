@@ -1127,7 +1127,7 @@ const repDoc=(R,fl)=>{
 const repNewTab=(R,fl)=>{try{const u=URL.createObjectURL(new Blob([repDoc(R,fl)],{type:'text/html'}));return !!window.open(u,'_blank')}catch(_){return false}};
 function Analise({s}){
  const [per,setPer]=useState('365');const [de,setDe]=useState('');const [ate,setAte]=useState('');
- const [tipo,setTipo]=useState('todos');const [un,setUn]=useState('');const [mes,setMes]=useState('');const [base,setBase]=useState('todos');const [obra,setObra]=useState('*');const [rep,setRep]=useState(null);const [tabMsg,setTabMsg]=useState('');
+ const [tipo,setTipo]=useState('todos');const [un,setUn]=useState('');const [mes,setMes]=useState('');const [base,setBase]=useState('todos');const [obra,setObra]=useState('*');const [rep,setRep]=useState(null);const [tabMsg,setTabMsg]=useState('');const [upd,setUpd]=useState('');
  useEffect(()=>{setTabMsg('');if(!rep)return;const h=e=>{if(e.key==='Escape')setRep(null)};window.addEventListener('keydown',h);return()=>window.removeEventListener('keydown',h)},[rep]);
  const pool=s.vehicles.filter(v=>v.kind!=='implemento'&&(tipo==='todos'||(tipo==='equipamento'?v.kind==='equipamento':v.kind!=='equipamento')));
  const sel=pool.filter(v=>!un||v.plate===un),pl=new Set(sel.map(v=>v.plate));
@@ -1224,10 +1224,14 @@ function Analise({s}){
    return {title:'Gasto de '+r.key+' na obra '+o.name,how:['Só entram os lançamentos desta unidade com data dentro do período em que ela esteve na obra: '+(u?u.per:'—')+'.',HOW3],kpis:KP(F,S,E),secs:[fuelT(F),svcT(S),evT(E)]}}
   return {title:'',how:[],kpis:[],secs:[]}};
  const R=rep?buildRep(rep):null;
- const openRep=r=>setRep(r);
+ const openRep=r=>{setRep(r);let fin=false;const hm=()=>new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const done=x=>{if(fin)return;fin=true;setUpd(x&&x.err?'Não foi possível buscar dados novos agora: usando os dados já carregados.':'Dados atualizados às '+hm()+'.')};
+  if(!window.__frotaRefreshReady){done({});return}
+  setUpd('Atualizando os dados…');try{window.dispatchEvent(new window.CustomEvent('frota-refresh',{detail:{done}}))}catch(e){done({err:1})}
+  setTimeout(()=>done({err:1}),8000)};
  return html`<div class="viz grid gap-5">
  ${R&&html`<div class="fixed inset-0 z-50 overflow-auto bg-bg" role="dialog" aria-label=${R.title}><div class="mx-auto max-w-5xl p-4 sm:p-6">
-  <div class="sticky top-0 z-10 -mx-2 mb-3 flex flex-wrap items-center gap-2 bg-bg px-2 py-2"><${Btn} p=${1} on=${()=>setRep(null)}>← Voltar às análises<//><${Btn} on=${()=>{if(!repNewTab(R,flTxt))setTabMsg('O navegador bloqueou a nova aba. Libere pop-ups para este site.')}}>Abrir em nova aba / imprimir<//>${tabMsg&&html`<span class="text-sm text-bad">${tabMsg}</span>`}</div>
+  <div class="sticky top-0 z-10 -mx-2 mb-3 flex flex-wrap items-center gap-2 bg-bg px-2 py-2"><${Btn} p=${1} on=${()=>setRep(null)}>← Voltar às análises<//><${Btn} on=${()=>{if(!repNewTab(R,flTxt))setTabMsg('O navegador bloqueou a nova aba. Libere pop-ups para este site.')}}>Abrir em nova aba / imprimir<//>${tabMsg&&html`<span class="text-sm text-bad">${tabMsg}</span>`}${upd&&html`<span class="text-xs text-mute sm:ml-auto" role="status">${upd}</span>`}</div>
   <h2 class="font-head text-3xl font-semibold">${R.title}</h2><div class="text-xs text-mute">Controle de pneus da frota · relatório explicativo</div>
   <div class="mt-4 grid gap-4 text-sm">
   <div class="rounded-md border border-line bg-panel p-3"><div class="font-medium">De onde vêm estes números</div>${R.how.map((t,i)=>html`<p key=${i} class="mt-1 text-mute">${t}</p>`)}<p class="mt-2 text-xs text-mute">Filtros em vigor: ${flTxt}.</p></div>
@@ -1851,6 +1855,10 @@ function Root(){
  useEffect(()=>{if(!sb||!uid||!rec)return;const t=setInterval(async()=>{if(pend.current||busy.current||conf.current)return;
    try{const {data}=await sb.from('estado_frota').select('versao').eq('id',1).maybeSingle();if(data&&data.versao>ver.current){const r=await sb.from('estado_frota').select('dados,versao').eq('id',1).maybeSingle();
     if(r.data&&!pend.current&&!busy.current&&!conf.current&&r.data.versao>ver.current){ver.current=r.data.versao;setRemote({dados:r.data.dados,tick:Date.now()});setSt('salvo')}}}catch(e){}},15000);return()=>clearInterval(t)},[uid,!!rec]);
+ useEffect(()=>{if(!sb||!uid||!rec)return;window.__frotaRefreshReady=1;const h=async ev=>{const done=ev&&ev.detail&&ev.detail.done;try{if(pend.current||busy.current||conf.current){done&&done({});return}
+   const {data}=await sb.from('estado_frota').select('versao').eq('id',1).maybeSingle();if(data&&data.versao>ver.current){const r=await sb.from('estado_frota').select('dados,versao').eq('id',1).maybeSingle();
+    if(r.data&&!pend.current&&!busy.current&&!conf.current&&r.data.versao>ver.current){ver.current=r.data.versao;setRemote({dados:r.data.dados,tick:Date.now()});setSt('salvo')}}done&&done({})}catch(e){done&&done({err:1})}};
+  window.addEventListener('frota-refresh',h);return()=>{window.removeEventListener('frota-refresh',h);window.__frotaRefreshReady=0}},[uid,!!rec]);
  useEffect(()=>{const f=e=>{if(pend.current||busy.current){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',f);return()=>window.removeEventListener('beforeunload',f)},[]);
  const sair=()=>{try{sb.auth.signOut()}catch(e){}};
  if(!sb)return html`<${Msg} t="Falta configurar o Supabase"><p class="text-sm">Abra este arquivo em um editor de texto e troque <b>COLE_AQUI_A_PROJECT_URL</b> e <b>COLE_AQUI_A_CHAVE_PUBLICA</b> no início do arquivo (bloco FROTA_CONFIG). Se já trocou, verifique a conexão com a internet.</p><//>`;
