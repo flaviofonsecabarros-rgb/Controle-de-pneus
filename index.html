@@ -273,6 +273,8 @@ function ServicoForm({s,mut,close,init,plate}){
   if(f.value===''||!(+f.value>=0))return setE('Informe o valor do serviço (use 0 se não houve custo).');
   if(f.km!==''&&!(+f.km>=0))return setE(mt(s,f.plate).eq?'Horímetro inválido.':'Quilometragem inválida.');
   const d={plate:f.plate,type:f.type,date:f.date,value:+f.value,km:f.km===''?null:+f.km,tireId:f.tireId||'',note:f.note.trim()};
+  const dup=(s.services||[]).find(x=>(!edit||x.id!==init.id)&&x.plate===d.plate&&x.type===d.type&&x.date===d.date&&(x.tireId||'')===d.tireId);
+  if(dup)return setE('Este serviço já está cadastrado: '+(SVC[d.type]||d.type)+' em '+d.plate+' na data '+d.date.split('-').reverse().join('/')+(d.tireId?' para o mesmo pneu':'')+'. Para corrigir, use Editar no serviço existente.');
   mut(n=>{if(edit){const i=n.services.findIndex(x=>x.id===init.id);if(i>=0)n.services[i]={...n.services[i],...d}}else n.services.push({...d,id:Math.max(0,...n.services.map(x=>x.id||0))+1})});
   close()};
  if(!s.vehicles.length)return html`<p class="text-sm">Cadastre um veículo na aba Frota antes de registrar serviços.</p>`;
