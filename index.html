@@ -85,7 +85,7 @@ const withSpares=(axs,n)=>{let L=[...axs];const es=()=>L.filter(a=>a.type==='est
  while(es().length<n)L.push({id:'a'+Date.now()+Math.random().toString(36).slice(2,6),name:spareName(L),type:'est',dual:false});
  while(es().length>n){const last=es().slice(-1)[0];L=L.filter(a=>a!==last)}return L};
 const LEG={'Dianteiro Esquerdo':'Eixo 1 · Esquerdo','Dianteiro Direito':'Eixo 1 · Direito','Tração Esquerdo Externo':'Eixo 2 · Esquerdo Externo','Tração Esquerdo Interno':'Eixo 2 · Esquerdo Interno','Tração Direito Interno':'Eixo 2 · Direito Interno','Tração Direito Externo':'Eixo 2 · Direito Externo','Estepe':'Estepe'};
-const migrate=s=>{(s.vehicles||[]).forEach(v=>{if(!v.kind)v.kind='veiculo'});s.tires.forEach(t=>{if(t.brand)t.brand=String(t.brand).toUpperCase()});if(!s.services)s.services=[];if(!s.fuel)s.fuel=[];if(!s.fuelPrices)s.fuelPrices={};if(!s.cc)s.cc=[];if(!s.alloc)s.alloc=[];s.tires.sort(byId);s.vehicles.sort(byPlate);if(s.vehicles.every(v=>v.axles))return s;s.vehicles.forEach(v=>{if(!v.axles)v.axles=defAxles()});const m=x=>x&&x.split(' ⇄ ').map(p=>p.split(' → ').map(q=>LEG[q]||q).join(' → ')).join(' ⇄ ');s.tires.forEach(t=>{if(t.pos)t.pos=LEG[t.pos]||t.pos});s.history.forEach(h=>{h.pos=m(h.pos)});return s};
+const migrate=s=>{(s.vehicles||[]).forEach(v=>{if(!v.kind)v.kind='veiculo'});s.tires.forEach(t=>{if(t.brand)t.brand=String(t.brand).toUpperCase()});if(!s.services)s.services=[];if(!s.fuel)s.fuel=[];if(!s.fuelPrices)s.fuelPrices={};Object.keys(s.fuelPrices).forEach(k=>{if(/^\d{4}-\d{2}$/.test(k)){if(!(k+'-01' in s.fuelPrices))s.fuelPrices[k+'-01']=s.fuelPrices[k];delete s.fuelPrices[k]}});if(!s.cc)s.cc=[];if(!s.alloc)s.alloc=[];s.tires.sort(byId);s.vehicles.sort(byPlate);if(s.vehicles.every(v=>v.axles))return s;s.vehicles.forEach(v=>{if(!v.axles)v.axles=defAxles()});const m=x=>x&&x.split(' ⇄ ').map(p=>p.split(' → ').map(q=>LEG[q]||q).join(' → ')).join(' ⇄ ');s.tires.forEach(t=>{if(t.pos)t.pos=LEG[t.pos]||t.pos});s.history.forEach(h=>{h.pos=m(h.pos)});return s};
 const fresh=()=>migrate(JSON.parse(JSON.stringify(seed)));
 const brl=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const N=n=>Number(n||0).toLocaleString('pt-BR');
@@ -332,26 +332,29 @@ const fuelStatsL=L=>{const r={n:L.length,liters:0,value:0,priceL:null,kmL:null,p
  return r};
 const f2=n=>Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const f1=n=>Number(n).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
-const fuelNeeds=(x,fp)=>(x.auto||!(x.value>0))&&fp[x.date.slice(0,7)]>0;
-const applyFuelPrices=n=>{const fp=n.fuelPrices||{};let c=0;(n.fuel||[]).forEach(x=>{if(fuelNeeds(x,fp)){const pr=fp[x.date.slice(0,7)];x.price=pr;x.value=Math.round(x.liters*pr*100)/100;x.auto=true;c++}});return c};
+const priceKey=(fp,d)=>{let b='';for(const k of Object.keys(fp||{})){if(k<=d&&k>b&&fp[k]>0)b=k}return b};
+const priceAt=(fp,d)=>{const k=d?priceKey(fp,d):'';return k?fp[k]:0};
+const fuelNeeds=(x,fp)=>(x.auto||!(x.value>0))&&priceAt(fp,x.date)>0;
+const applyFuelPrices=n=>{const fp=n.fuelPrices||{};let c=0;(n.fuel||[]).forEach(x=>{if(fuelNeeds(x,fp)){const pr=priceAt(fp,x.date);x.price=pr;x.value=Math.round(x.liters*pr*100)/100;x.auto=true;c++}});return c};
 const monthLbl=m=>m.slice(5)+'/'+m.slice(0,4);
 const brl3=n=>'R$ '+Number(n).toLocaleString('pt-BR',{minimumFractionDigits:3,maximumFractionDigits:3});
 function FuelPrices({s,mut}){
- const fp=s.fuelPrices||{};const [m,setMon]=useState(today().slice(0,7));const [pr,setPr]=useState('');const [err,setE]=useState('');const [msg,setMsg]=useState('');
+ const fp=s.fuelPrices||{};const [d,setD]=useState(today());const [pr,setPr]=useState('');const [err,setE]=useState('');const [msg,setMsg]=useState('');
  const keys=Object.keys(fp).sort().reverse();
  const sub=()=>{setMsg('');
-  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(m))return setE('Informe o mês no formato AAAA-MM (por exemplo, 2026-11).');
+  if(!d)return setE('Informe a data da compra do combustível.');
   if(pr===''||!(+pr>0))return setE('Informe o preço do litro (maior que zero).');
-  setE('');const nfp={...fp,[m]:+pr};const cnt=(s.fuel||[]).filter(x=>fuelNeeds(x,nfp)&&x.date.slice(0,7)===m).length;
-  mut(n=>{n.fuelPrices=n.fuelPrices||{};n.fuelPrices[m]=+pr;applyFuelPrices(n)});
-  setMsg('Preço de '+monthLbl(m)+' salvo: '+brl3(+pr)+' por litro.'+(cnt?' '+cnt+(cnt===1?' abastecimento recalculado':' abastecimentos recalculados')+' pela data de lançamento.':''));setPr('')};
+  setE('');const nfp={...fp,[d]:+pr};const cnt=(s.fuel||[]).filter(x=>fuelNeeds(x,nfp)&&priceKey(nfp,x.date)===d).length;
+  mut(n=>{n.fuelPrices=n.fuelPrices||{};n.fuelPrices[d]=+pr;applyFuelPrices(n)});
+  setMsg('Preço de '+fmtD(d)+' salvo: '+brl3(+pr)+' por litro.'+(cnt?' '+cnt+(cnt===1?' abastecimento recalculado':' abastecimentos recalculados')+' automaticamente.':''));setPr('')};
+ const use=k=>(s.fuel||[]).filter(x=>priceKey(fp,x.date)===k);
  return html`<div class="mb-6 rounded-lg border border-line bg-panel p-4">
-  <div class="font-head text-xl font-semibold">Preço do litro por mês</div>
-  <p class="mt-1 text-sm text-mute">Cadastre o preço do litro de cada mês. Os abastecimentos lançados sem preço por litro usam o preço do mês da data do lançamento, e o valor total é calculado sozinho. Ao salvar ou mudar o preço de um mês, os abastecimentos desse mês que usam o preço automático são recalculados.</p>
-  <div class="mt-3 flex flex-wrap items-end gap-3"><div class="w-40"><${Fld} l="Mês (AAAA-MM)"><input class=${IN} type="month" value=${m} onChange=${e=>setMon(e.target.value)} placeholder="AAAA-MM"/><//></div><div class="w-44"><${Fld} l="Preço do litro (R$)"><${Inp} type="number" step="0.001" v=${pr} on=${e=>setPr(e.target.value)} ph="0,000"/><//></div><${Btn} p=${1} on=${sub}>Salvar preço do mês<//></div>
+  <div class="font-head text-xl font-semibold">Preço do litro por data de compra</div>
+  <p class="mt-1 text-sm text-mute">Cadastre o preço do litro na data em que o combustível foi comprado. Cada abastecimento lançado sem preço próprio usa o preço da data dele; se não houver preço exatamente nesse dia, vale o último preço cadastrado antes. O valor total é calculado sozinho, e ao salvar ou mudar um preço os abastecimentos que usam o preço automático são recalculados na hora.</p>
+  <div class="mt-3 flex flex-wrap items-end gap-3"><div class="w-44"><${Fld} l="Data da compra"><input class=${IN} type="date" value=${d} onChange=${e=>setD(e.target.value)}/><//></div><div class="w-44"><${Fld} l="Preço do litro (R$)"><${Inp} type="number" step="0.001" v=${pr} on=${e=>setPr(e.target.value)} ph="0,000"/><//></div><${Btn} p=${1} on=${sub}>Salvar preço da data<//></div>
   ${err&&html`<p class="mt-2 text-sm text-bad" role="alert">${err}</p>`}${msg&&html`<p class="mt-2 text-sm text-ok" role="status">${msg}</p>`}
-  ${keys.length>0&&html`<div class="mt-3 overflow-x-auto"><table class="tbl w-full text-sm whitespace-nowrap"><thead><tr class="text-left text-mute">${['Mês','Preço do litro','Abastecimentos no mês','Litros no mês','Gasto no mês',''].map(c=>html`<th key=${c} class="font-medium px-3 py-2">${c}</th>`)}</tr></thead><tbody>
-   ${keys.map(k=>{const L=(s.fuel||[]).filter(x=>x.date.slice(0,7)===k);return html`<tr key=${k} class="border-t border-line"><td class="px-3 py-2 font-semibold">${monthLbl(k)}</td><td class="px-3 py-2 tabular-nums">${brl3(fp[k])}</td><td class="px-3 py-2 tabular-nums">${L.length}</td><td class="px-3 py-2 tabular-nums">${L.length?f1(L.reduce((a,x)=>a+x.liters,0))+' L':'—'}</td><td class="px-3 py-2 tabular-nums">${L.length?brl(L.reduce((a,x)=>a+(x.value||0),0)):'—'}</td><td class="px-3 py-2 text-right"><span class="inline-flex gap-2"><${Btn} sm=${1} on=${()=>{setMon(k);setPr(String(fp[k]));setMsg('');setE('')}}>Editar<//><${Btn} sm=${1} on=${()=>mut(n=>{delete n.fuelPrices[k]})}>Excluir<//></span></td></tr>`})}
+  ${keys.length>0&&html`<div class="mt-3 max-h-80 overflow-auto"><table class="tbl w-full text-sm whitespace-nowrap"><thead><tr class="text-left text-mute">${['Data','Preço do litro','Abastecimentos que usam','Litros','Gasto',''].map(c=>html`<th key=${c} class="font-medium px-3 py-2">${c}</th>`)}</tr></thead><tbody>
+   ${keys.map(k=>{const L=use(k);return html`<tr key=${k} class="border-t border-line"><td class="px-3 py-2 font-semibold">${fmtD(k)}</td><td class="px-3 py-2 tabular-nums">${brl3(fp[k])}</td><td class="px-3 py-2 tabular-nums">${L.length}</td><td class="px-3 py-2 tabular-nums">${L.length?f1(L.reduce((a,x)=>a+x.liters,0))+' L':'—'}</td><td class="px-3 py-2 tabular-nums">${L.length?brl(L.reduce((a,x)=>a+(x.value||0),0)):'—'}</td><td class="px-3 py-2 text-right"><span class="inline-flex gap-2"><${Btn} sm=${1} on=${()=>{setD(k);setPr(String(fp[k]));setMsg('');setE('')}}>Editar<//><${Btn} sm=${1} on=${()=>mut(n=>{delete n.fuelPrices[k];applyFuelPrices(n)})}>Excluir<//></span></td></tr>`})}
   </tbody></table></div>`}</div>`}
 function AbastForm({s,mut,close,init,plate}){
  const edit=!!init;
@@ -360,7 +363,7 @@ function AbastForm({s,mut,close,init,plate}){
  const [err,setE]=useState('');
  const chPlate=e=>{const pl=e.target.value,v=s.vehicles.find(x=>x.plate===pl);setF(p=>({...p,plate:pl,km:edit?p.km:(v?String(v.km):p.km)}))};
  const cur=(s.vehicles.find(v=>v.plate===f.plate)||{}).km;
- const mp=(s.fuelPrices||{})[(f.date||'').slice(0,7)]||0;
+ const mp=priceAt(s.fuelPrices||{},f.date||''),mpk=priceKey(s.fuelPrices||{},f.date||'');
  const pu=f.price!==''?+f.price:mp;
  const total=pu>0&&f.liters!==''&&+f.liters>0?Math.round(+f.liters*pu*100)/100:0;
  const sub=()=>{
@@ -378,11 +381,11 @@ function AbastForm({s,mut,close,init,plate}){
   <${Fld} l="Data"><${Inp} type="date" v=${f.date} on=${u('date')}/><//>
   <${Fld} l=${mt(s,f.plate).eq?"Horímetro do equipamento no abastecimento (h)":"Km do veículo no abastecimento"}><${Inp} type="number" step="1" v=${f.km} on=${u('km')}/><//>
   <${Fld} l="Litros abastecidos"><${Inp} type="number" step="0.01" v=${f.liters} on=${u('liters')} ph="0,00"/><//>
-  <${Fld} l=${mp>0?'Preço por litro (R$) · vazio = preço do mês':'Preço por litro (R$)'}><${Inp} type="number" step="0.001" v=${f.price} on=${u('price')} ph=${mp>0?'Mês: '+mp.toFixed(3).replace('.',','):'0,000'}/><//>
+  <${Fld} l=${mp>0?'Preço por litro (R$) · vazio = preço da data':'Preço por litro (R$)'}><${Inp} type="number" step="0.001" v=${f.price} on=${u('price')} ph=${mp>0?'Data: '+mp.toFixed(3).replace('.',','):'0,000'}/><//>
   <${Fld} l="Valor total (R$) · calculado"><input class=${IN} readOnly tabIndex="-1" aria-live="polite" value=${pu>0&&total>0?brl(total):'—'}/><//>
   <div class="col-span-2"><${Fld} l="Tanque cheio?"><${Sel} v=${f.full} on=${u('full')} opts=${[['1','Sim, completei o tanque'],['0','Não, abastecimento parcial']]}/><//></div>
   <div class="col-span-2"><${Fld} l="Observação (opcional)"><${Inp} v=${f.note} on=${u('note')} ph="Posto, combustível..."/><//></div>
- </div><p class="mt-2 text-xs text-mute">O valor total é litros × preço por litro, calculado automaticamente. ${f.price!==''?'Usando o preço informado.':mp>0?'Usando o preço do mês '+monthLbl((f.date||"").slice(0,7))+' ('+brl3(mp)+').':'Não há preço cadastrado para o mês da data; informe o preço ou cadastre o preço do mês na tela de abastecimentos.'} ${mt(s,f.plate).eq?'O horímetro do equipamento':'O km do veículo'} (${mv(s,f.plate,cur)} hoje) é atualizado automaticamente quando o valor informado for maior. O consumo médio (${mt(s,f.plate).eq?'L/h':'km/L'}) usa abastecimentos com tanque cheio.</p>
+ </div><p class="mt-2 text-xs text-mute">O valor total é litros × preço por litro, calculado automaticamente. ${f.price!==''?'Usando o preço informado.':mp>0?'Usando o preço do litro de '+fmtD(mpk)+' ('+brl3(mp)+')'+(mpk===f.date?'.':', o último cadastrado até a data do abastecimento.'):'Não há preço cadastrado até a data do abastecimento; informe o preço ou cadastre o preço do litro por data na tela de abastecimentos.'} ${mt(s,f.plate).eq?'O horímetro do equipamento':'O km do veículo'} (${mv(s,f.plate,cur)} hoje) é atualizado automaticamente quando o valor informado for maior. O consumo médio (${mt(s,f.plate).eq?'L/h':'km/L'}) usa abastecimentos com tanque cheio.</p>
  <${Foot} err=${err} close=${close} ok=${sub} label=${edit?'Salvar abastecimento':'Registrar abastecimento'}/>`}
 
 function Abastecimentos({s,mut,setM}){
@@ -1236,7 +1239,7 @@ function Analise({s}){
   const dl=(x,u_)=>x?fmtD(x.date)+' · '+(u_==='h'?f1(x.km):N(x.km))+' '+u_:'—';
   if(r.k==='tile'){
    if(r.key==='total'){const F=fu,S=svc,E=ev;return {title:'Gasto total',how:['Soma de tudo que foi lançado no período e nas unidades filtradas.',HOW3,'A tabela abaixo mostra quanto cada unidade contribuiu; as demais tabelas listam cada lançamento.'],kpis:KP(F,S,E),secs:[mkT('Contribuição de cada unidade ('+rows.length+')',['Unidade','Combustível','Serviços','Pneus (compra e eventos)','Total'],rows.map(x=>[uLbl(x),brl(x.fuel),brl(x.svc),brl(x.ev),brl(x.total)]),['Total',brl(fv),brl(sv),brl(evv),brl(total)]),fuelT(F),svcT(S),evT(E)]}}
-   if(r.key==='fuel'){const L=sum(fu,x=>x.liters),V=sum(fu,x=>x.value);return {title:'Combustível',how:['Soma do valor de todos os abastecimentos do período. O valor de cada abastecimento é litros × preço do litro (o preço informado no lançamento ou o preço mensal cadastrado).'],kpis:[['Abastecimentos',N(fu.length)],['Litros',f1(L)+' L'],['Valor',brl(V)],['Preço médio por litro',L>0?brl(V/L):'—']],secs:[mkT('Por unidade',['Unidade','Abastecimentos','Litros','Valor'],rows.filter(x=>x.fuel>0||x.liters>0).map(x=>[uLbl(x),N(fu.filter(y=>y.plate===x.v.plate).length),f1(x.liters)+' L',brl(x.fuel)])),fuelT(fu)]}}
+   if(r.key==='fuel'){const L=sum(fu,x=>x.liters),V=sum(fu,x=>x.value);return {title:'Combustível',how:['Soma do valor de todos os abastecimentos do período. O valor de cada abastecimento é litros × preço do litro (o preço informado no lançamento ou o preço do litro cadastrado para a data da compra).'],kpis:[['Abastecimentos',N(fu.length)],['Litros',f1(L)+' L'],['Valor',brl(V)],['Preço médio por litro',L>0?brl(V/L):'—']],secs:[mkT('Por unidade',['Unidade','Abastecimentos','Litros','Valor'],rows.filter(x=>x.fuel>0||x.liters>0).map(x=>[uLbl(x),N(fu.filter(y=>y.plate===x.v.plate).length),f1(x.liters)+' L',brl(x.fuel)])),fuelT(fu)]}}
    if(r.key==='svc')return {title:'Serviços de pneus',how:['Soma dos serviços lançados no período (alinhamento, balanceamento, rodízio, manutenção de pneus).'],kpis:[['Serviços',N(svc.length)],['Total',brl(sum(svc,x=>x.value))]],secs:[mkT('Por tipo',['Serviço','Quantidade','Valor'],bySvc.map(d=>[d.label,N(svc.filter(x=>(SVC[x.type]||x.type)===d.label).length),brl(d.value)])),svcT(svc)]};
    if(r.key==='ev')return {title:'Custos de pneus (compra e eventos)',how:['Soma de dois tipos de custo dentro do período: (1) a compra de cada pneu, com o preço cadastrado, contada na data da primeira instalação dele, na unidade e na obra daquele dia; (2) o custo informado em eventos de pneu (instalação, retirada, troca, recapagem e outros), só os maiores que zero. Pneus que nunca foram instalados ainda não têm data e não entram.'],kpis:[['Eventos com custo',N(ev.length)],['Total',brl(sum(ev,x=>x.cost))]],secs:[evT(ev)]};
    if(r.key==='dist'){const U=rows.filter(x=>x.dist>0);return {title:'Percorrido',how:['Para cada unidade, distância = quilometragem (ou horímetro) do último abastecimento menos a do primeiro, dentro do período e dos filtros. Veículos somam em km e equipamentos em horas, sem misturar.'],kpis:[['Veículos',kmT?N(kmT)+' km':'—'],['Equipamentos',hT?f1(hT)+' h':'—']],secs:[mkT('Distância por unidade ('+U.length+')',['Unidade','1º abastecimento','Último abastecimento','Percorrido'],U.map(x=>{const L=Lu(x.v.plate);return [uLbl(x),dl(L[0],x.u),dl(L[L.length-1],x.u),(x.eq?f1(x.dist):N(x.dist))+' '+x.u]}),['Total','','',[kmT?N(kmT)+' km':'',hT?f1(hT)+' h':''].filter(Boolean).join(' · ')])]}}
