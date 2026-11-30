@@ -258,7 +258,7 @@ function ImportXml({s,mut,close}){
    ${bad.length>0&&html`<ul class="mt-2 max-h-40 overflow-auto space-y-1 text-xs text-bad">${bad.slice(0,100).map(i=>html`<li key=${i.n}>Linha ${i.n}${i.id?' ('+i.id+')':''}: ${i.errs.join('; ')}</li>`)}</ul>`}</div>`}
   <div class="mt-5 flex justify-end gap-2"><${Btn} on=${close}>${done?'Fechar':'Cancelar'}<//>${ok.length>0&&html`<${Btn} p=${1} on=${go}>Importar ${ok.length} ${ok.length===1?'pneu':'pneus'}<//>`}</div></div>`}
 
-const SVC={alinhamento:'Alinhamento',balanceamento:'Balanceamento',rodizio:'Rodízio',manutencao:'Manutenção de pneus'};
+const SVC={alinhamento:'Alinhamento',balanceamento:'Balanceamento',alinhbal:'Alinhamento e balanceamento',rodizio:'Rodízio',manutencao:'Manutenção de pneus'};
 const svcSorted=a=>[...a].sort((x,y)=>y.date.localeCompare(x.date)||y.id-x.id);
 function ServicoForm({s,mut,close,init,plate}){
  const edit=!!init;
@@ -314,7 +314,7 @@ function Servicos({s,mut,setM}){
   <div class="w-52"><${Sel} v=${tp} on=${e=>setTp(e.target.value)} opts=${[['','Todos os serviços'],...Object.keys(SVC).map(k=>[k,SVC[k]])]}/></div>
   <div class="grow sm:grow-0 sm:w-60"><${Inp} v=${q} on=${e=>setQ(e.target.value)} ph="Buscar observação ou pneu"/></div>
   <div class="sm:ml-auto"><${Btn} p=${1} on=${()=>setM({k:'svc',plate:pl||undefined})}>Registrar serviço<//></div></div>
- <div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5"><div class="rounded-lg border border-line bg-panel p-3"><div class="text-sm text-mute">Total gasto</div><div class="font-head text-2xl font-semibold tabular-nums">${brl(tot)}</div><div class="text-xs text-mute">${rows.length} ${rows.length===1?'serviço':'serviços'}</div></div>
+ <div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-6"><div class="rounded-lg border border-line bg-panel p-3"><div class="text-sm text-mute">Total gasto</div><div class="font-head text-2xl font-semibold tabular-nums">${brl(tot)}</div><div class="text-xs text-mute">${rows.length} ${rows.length===1?'serviço':'serviços'}</div></div>
   ${by.map(b=>html`<div key=${b.k} class="rounded-lg border border-line bg-panel p-3"><div class="text-sm text-mute">${SVC[b.k]}</div><div class="font-head text-2xl font-semibold tabular-nums">${brl(b.v)}</div><div class="text-xs text-mute">${b.n} ${b.n===1?'registro':'registros'}</div></div>`)}</div>
  <div class="overflow-x-auto rounded-lg border border-line bg-panel"><table class="tbl w-full text-sm whitespace-nowrap"><thead><tr class="text-left text-mute">${['Data','Veículo','Serviço','Pneu','Km / horímetro','Valor','Observação',''].map(c=>html`<th key=${c} class="font-medium px-3 py-2">${c}</th>`)}</tr></thead><tbody>
   ${rows.map(x=>html`<tr key=${x.id} class="border-t border-line"><td class="px-3 py-2">${fmtD(x.date)}</td><td class="px-3 py-2 font-semibold">${x.plate}</td><td class="px-3 py-2">${SVC[x.type]||x.type}</td><td class="px-3 py-2">${x.tireId||'Todos'}</td><td class="px-3 py-2 tabular-nums">${x.km==null?'—':mv(s,x.plate,x.km)}</td><td class="px-3 py-2 tabular-nums">${brl(x.value)}</td><td class="px-3 py-2 max-w-[260px] truncate" title=${x.note||''}>${x.note||'—'}</td>
