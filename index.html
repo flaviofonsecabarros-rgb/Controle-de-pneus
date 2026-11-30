@@ -267,11 +267,13 @@ function ServicoForm({s,mut,close,init,plate}){
  const [q,setQ]=useState(init?init.plate:(v0?v0.plate:''));
  const [err,setE]=useState('');
  const nk=x=>String(x||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+ const findV=t=>{const k=nk(t);if(!k)return[];const ex=s.vehicles.filter(x=>nk(x.plate)===k);if(ex.length)return ex;return k.length>=4?s.vehicles.filter(x=>nk(x.plate).endsWith(k)):[]};
+ const pick=v=>setF(p=>v.plate===p.plate?p:{...p,plate:v.plate,tireId:'',km:edit?p.km:String(v.km)});
  const veh=s.vehicles.find(v=>v.plate===f.plate);
  const onTires=s.tires.filter(t=>t.status==='uso'&&t.plate===f.plate);
- const chPlate=e=>{const t=e.target.value.toUpperCase();setQ(t);const v=nk(t)?s.vehicles.find(x=>nk(x.plate)===nk(t)):null;setF(p=>v?(v.plate===p.plate?p:{...p,plate:v.plate,tireId:'',km:edit?p.km:String(v.km)}):{...p,plate:'',tireId:'',km:edit?p.km:''})};
+ const chPlate=e=>{const t=e.target.value.toUpperCase();setQ(t);const c=findV(t);if(c.length===1)pick(c[0]);else setF(p=>({...p,plate:'',tireId:'',km:edit?p.km:''}))};
  const sub=()=>{
-  if(!f.plate)return setE(nk(q)?'Placa não cadastrada. Confira a placa digitada.':'Digite a placa do veículo.');
+  if(!f.plate)return setE(!nk(q)?'Digite a placa do veículo.':findV(q).length>1?'Mais de um veículo termina com esses dígitos. Toque na placa certa na lista.':nk(q).length<4?'Digite pelo menos os 4 últimos dígitos da placa.':'Placa não cadastrada. Confira os dígitos.');
   if(!f.date)return setE('Informe a data do serviço.');
   if(f.value===''||!(+f.value>=0))return setE('Informe o valor do serviço (use 0 se não houve custo).');
   if(f.km!==''&&!(+f.km>=0))return setE(mt(s,f.plate).eq?'Horímetro inválido.':'Quilometragem inválida.');
@@ -282,7 +284,7 @@ function ServicoForm({s,mut,close,init,plate}){
   close()};
  if(!s.vehicles.length)return html`<p class="text-sm">Cadastre um veículo na aba Frota antes de registrar serviços.</p>`;
  return html`<div class="grid grid-cols-2 gap-3">
-  <div class="col-span-2"><${Fld} l="Placa do veículo"><input class=${IN+' uppercase'} value=${q} onChange=${chPlate} placeholder="Digite a placa, ex.: ABC1D23" autocomplete="off" autoFocus=${!edit&&!q}/><//>
+  <div class="col-span-2"><${Fld} l="Placa (basta digitar os 4 últimos dígitos)"><input class=${IN+' uppercase'} value=${q} onChange=${chPlate} placeholder="Ex.: 1D23" autocomplete="off" autoFocus=${!edit&&!q}/><//>
    ${veh?html`<div class="mt-2 rounded-md border border-line bg-bg p-3 text-sm" aria-live="polite"><div><span class="font-head text-xl font-semibold">${veh.plate}</span> <span class="text-mute">${veh.model}</span></div>
     <div class="mt-1 grid grid-cols-2 gap-x-4 gap-y-1">
      <div><span class="text-mute">Tipo: </span>${veh.kind==='equipamento'?'Equipamento':veh.kind==='implemento'?'Implemento':'Veículo'}</div>
@@ -290,7 +292,8 @@ function ServicoForm({s,mut,close,init,plate}){
      <div><span class="text-mute">Empresa: </span>${veh.empresa||'—'}</div>
      <div><span class="text-mute">Pneus em uso: </span>${onTires.length}</div>
      <div class="col-span-2"><span class="text-mute">Último serviço: </span>${(()=>{const l=svcSorted((s.services||[]).filter(x=>x.plate===veh.plate))[0];return l?(SVC[l.type]||l.type)+' em '+l.date.split('-').reverse().join('/'):'nenhum registrado'})()}</div></div></div>`
-    :nk(q)?html`<p class="mt-2 text-sm text-bad" role="status">Placa não encontrada na frota.</p>`:''}</div>
+    :findV(q).length>1?html`<div class="mt-2 text-sm" role="status"><p class="text-mute">Mais de um veículo com esses dígitos. Toque no correto:</p><div class="mt-1 flex flex-wrap gap-2">${findV(q).map(v=>html`<button type="button" key=${v.plate} onClick=${()=>{setQ(v.plate);pick(v)}} class="rounded-md border border-line bg-panel px-3 py-1.5 text-left"><b>${v.plate}</b> <span class="text-mute">${v.model}</span></button>`)}</div></div>`
+    :nk(q)?html`<p class="mt-2 text-sm text-bad" role="status">${nk(q).length<4?'Digite pelo menos 4 dígitos da placa.':'Placa não encontrada na frota.'}</p>`:''}</div>
   <${Fld} l="Serviço"><${Sel} v=${f.type} on=${u('type')} opts=${Object.keys(SVC).map(k=>[k,SVC[k]])}/><//>
   <${Fld} l="Data"><${Inp} type="date" v=${f.date} on=${u('date')}/><//>
   <${Fld} l="Valor (R$)"><${Inp} type="number" step="0.01" v=${f.value} on=${u('value')} ph="0,00"/><//>
