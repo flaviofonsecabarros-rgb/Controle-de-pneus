@@ -262,13 +262,16 @@ const SVC={alinhamento:'Alinhamento',balanceamento:'Balanceamento',rodizio:'Rod�
 const svcSorted=a=>[...a].sort((x,y)=>y.date.localeCompare(x.date)||y.id-x.id);
 function ServicoForm({s,mut,close,init,plate}){
  const edit=!!init;
- const v0=s.vehicles.find(v=>v.plate===(init?init.plate:plate))||s.vehicles[0];
+ const v0=s.vehicles.find(v=>v.plate===(init?init.plate:plate));
  const [f,u,setF]=useF(init?{...init,km:init.km==null?'':String(init.km),value:String(init.value),tireId:init.tireId||''}:{plate:v0?v0.plate:'',type:'alinhamento',date:today(),value:'',km:v0?String(v0.km):'',tireId:'',note:''});
+ const [q,setQ]=useState(init?init.plate:(v0?v0.plate:''));
  const [err,setE]=useState('');
+ const nk=x=>String(x||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+ const veh=s.vehicles.find(v=>v.plate===f.plate);
  const onTires=s.tires.filter(t=>t.status==='uso'&&t.plate===f.plate);
- const chPlate=e=>{const pl=e.target.value,v=s.vehicles.find(x=>x.plate===pl);setF(p=>({...p,plate:pl,tireId:'',km:edit?p.km:(v?String(v.km):p.km)}))};
+ const chPlate=e=>{const t=e.target.value.toUpperCase();setQ(t);const v=nk(t)?s.vehicles.find(x=>nk(x.plate)===nk(t)):null;setF(p=>v?(v.plate===p.plate?p:{...p,plate:v.plate,tireId:'',km:edit?p.km:String(v.km)}):{...p,plate:'',tireId:'',km:edit?p.km:''})};
  const sub=()=>{
-  if(!f.plate)return setE('Escolha o veículo.');
+  if(!f.plate)return setE(nk(q)?'Placa não cadastrada. Confira a placa digitada.':'Digite a placa do veículo.');
   if(!f.date)return setE('Informe a data do serviço.');
   if(f.value===''||!(+f.value>=0))return setE('Informe o valor do serviço (use 0 se não houve custo).');
   if(f.km!==''&&!(+f.km>=0))return setE(mt(s,f.plate).eq?'Horímetro inválido.':'Quilometragem inválida.');
@@ -279,11 +282,19 @@ function ServicoForm({s,mut,close,init,plate}){
   close()};
  if(!s.vehicles.length)return html`<p class="text-sm">Cadastre um veículo na aba Frota antes de registrar serviços.</p>`;
  return html`<div class="grid grid-cols-2 gap-3">
-  <${Fld} l="Veículo"><${Sel} v=${f.plate} on=${chPlate} opts=${s.vehicles.map(v=>[v.plate,v.plate+' · '+v.model])}/><//>
+  <div class="col-span-2"><${Fld} l="Placa do veículo"><input class=${IN+' uppercase'} value=${q} onChange=${chPlate} placeholder="Digite a placa, ex.: ABC1D23" autocomplete="off" autoFocus=${!edit&&!q}/><//>
+   ${veh?html`<div class="mt-2 rounded-md border border-line bg-bg p-3 text-sm" aria-live="polite"><div><span class="font-head text-xl font-semibold">${veh.plate}</span> <span class="text-mute">${veh.model}</span></div>
+    <div class="mt-1 grid grid-cols-2 gap-x-4 gap-y-1">
+     <div><span class="text-mute">Tipo: </span>${veh.kind==='equipamento'?'Equipamento':veh.kind==='implemento'?'Implemento':'Veículo'}</div>
+     <div><span class="text-mute">${veh.kind==='implemento'?'Contagem: ':mt(s,veh.plate).eq?'Horímetro: ':'Km: '}</span>${veh.kind==='implemento'?'por tempo':Number(veh.km||0).toLocaleString('pt-BR')+' '+mt(s,veh.plate).u}</div>
+     <div><span class="text-mute">Empresa: </span>${veh.empresa||'—'}</div>
+     <div><span class="text-mute">Pneus em uso: </span>${onTires.length}</div>
+     <div class="col-span-2"><span class="text-mute">Último serviço: </span>${(()=>{const l=svcSorted((s.services||[]).filter(x=>x.plate===veh.plate))[0];return l?(SVC[l.type]||l.type)+' em '+l.date.split('-').reverse().join('/'):'nenhum registrado'})()}</div></div></div>`
+    :nk(q)?html`<p class="mt-2 text-sm text-bad" role="status">Placa não encontrada na frota.</p>`:''}</div>
   <${Fld} l="Serviço"><${Sel} v=${f.type} on=${u('type')} opts=${Object.keys(SVC).map(k=>[k,SVC[k]])}/><//>
   <${Fld} l="Data"><${Inp} type="date" v=${f.date} on=${u('date')}/><//>
   <${Fld} l="Valor (R$)"><${Inp} type="number" step="0.01" v=${f.value} on=${u('value')} ph="0,00"/><//>
-  ${!mt(s,f.plate).imp&&html`<${Fld} l=${mt(s,f.plate).eq?"Horímetro do equipamento (opcional)":"Km do veículo (opcional)"}><${Inp} type="number" step="1" v=${f.km} on=${u('km')}/><//>`}
+  ${veh&&!mt(s,f.plate).imp&&html`<${Fld} l=${mt(s,f.plate).eq?"Horímetro do equipamento (opcional)":"Km do veículo (opcional)"}><${Inp} type="number" step="1" v=${f.km} on=${u('km')}/><//>`}
   <${Fld} l="Pneu (opcional)"><${Sel} v=${f.tireId} on=${u('tireId')} opts=${[['','Todos / não especificado'],...onTires.map(t=>[t.id,t.id+' · '+t.pos]),...(f.tireId&&!onTires.some(t=>t.id===f.tireId)?[[f.tireId,f.tireId]]:[])]}/><//>
   <div class="col-span-2"><${Fld} l="Observação (opcional)"><${Inp} v=${f.note} on=${u('note')} ph="Oficina, detalhes do serviço..."/><//></div>
  </div><p class="mt-2 text-xs text-mute">O serviço fica registrado no veículo e não altera os pneus instalados nem a quilometragem/horímetro.</p>
