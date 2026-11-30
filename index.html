@@ -35,6 +35,10 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-off
 :root[data-theme="dark"] .viz{--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--axis:#474747}
 .tire-s{border:2px solid #14532D;border-radius:5px;background:repeating-linear-gradient(180deg,#2E9E5B 0 3px,#1F7A45 3px 5px)}
 .tire-s.empty{background:transparent;border:1.5px dashed var(--mute)}
+.tire.warn{border-color:#854D0E;background:linear-gradient(90deg,transparent 0 28%,rgba(60,40,0,.45) 28% 33%,transparent 33% 67%,rgba(60,40,0,.45) 67% 72%,transparent 72%),repeating-linear-gradient(180deg,#FACC15 0 7px,#D9A800 7px 10px)}
+.tire.bad{border-color:#7F1D1D;background:linear-gradient(90deg,transparent 0 28%,rgba(60,0,0,.5) 28% 33%,transparent 33% 67%,rgba(60,0,0,.5) 67% 72%,transparent 72%),repeating-linear-gradient(180deg,#E5483B 0 7px,#B3261E 7px 10px)}
+.tire-s.warn{border-color:#854D0E;background:repeating-linear-gradient(180deg,#FACC15 0 3px,#D9A800 3px 5px)}
+.tire-s.bad{border-color:#7F1D1D;background:repeating-linear-gradient(180deg,#E5483B 0 3px,#B3261E 3px 5px)}
 .keycap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;padding:6px 6px 5px;border-radius:9px;background:linear-gradient(#41464d,#2b2f34);color:#ECEEF0;border:1px solid #17191c;border-bottom-width:5px;box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 2px 3px rgba(0,0,0,.55);font-size:12px;font-weight:700;line-height:1.15;text-align:center;overflow-wrap:anywhere;cursor:pointer;transition:transform .06s,border-bottom-width .06s}
 .keycap small{font-size:10px;font-weight:500;opacity:.7}
 .keycap:hover{background:linear-gradient(#4b5159,#33383e)}
@@ -102,6 +106,8 @@ const alertsOf=s=>{const a=[],yr=new Date().getFullYear();
   if(t.status==='uso'||t.status==='estoque'){const y=dotYear(t.dot);if(y&&yr-y>=5)a.push({t,lv:'warn',m:'DOT '+t.dot+': pneu com '+(yr-y)+' anos de fabricação'});}
  });
  return a.sort((x,y)=>(x.lv==='bad'?0:1)-(y.lv==='bad'?0:1))};
+const lvMap=s=>{const m={};alertsOf(s).forEach(x=>{const c=m[x.t.id]||(m[x.t.id]={lv:'warn',m:[]});if(x.lv==='bad')c.lv='bad';c.m.push(x.m)});return m};
+const lvTxt=c=>c?(c.lv==='bad'?'CRÍTICO: ':'ATENÇÃO: ')+c.m.join('; '):'';
 const IN='mt-1 w-full rounded-md border border-line bg-bg px-3 py-2 text-ink focus:outline-none focus:ring-2 focus:ring-accent';
 const Fld=({l,children})=>html`<label class="block text-sm"><span class="text-mute">${l}</span>${children}</label>`;
 const Sel=({v,on,opts,dis})=>html`<select class=${IN} value=${v} onChange=${on} disabled=${dis}>${opts.map(o=>html`<option key=${o[0]} value=${o[0]}>${o[1]}</option>`)}</select>`;
@@ -547,9 +553,9 @@ const Ico=({n})=>n==='tire'?html`<${TireIcon} s=${20}/>`:html`<svg width="20" he
 
 function VehMini({s,v,size}){
  const md=size==='md',w=md?26:16,h=md?48:30;
- const wheel=p=>{const t=s.tires.find(x=>x.status==='uso'&&x.plate===v.plate&&x.pos===p.key);
-  const bc=t&&t.tread!=null?(t.tread<=1.6?'var(--bad)':t.tread<=3?'#C2410C':null):null;
-  return html`<i key=${p.key} class=${'tire-s '+(t?'':'empty')} style=${{width:w,height:h,flex:'none',...(bc?{borderColor:bc}:{})}} title=${p.key+(t?' · '+t.id:' · vazio')}></i>`};
+ const LV=lvMap(s);
+ const wheel=p=>{const t=s.tires.find(x=>x.status==='uso'&&x.plate===v.plate&&x.pos===p.key);const c=t&&LV[t.id];
+  return html`<i key=${p.key} class=${'tire-s '+(t?(c?c.lv:''):'empty')} style=${{width:w,height:h,flex:'none'}} title=${p.key+(t?' · '+t.id+(c?' · '+lvTxt(c):''):' · vazio')}></i>`};
  const body=(v.axles||[]).filter(a=>a.type!=='est'),spare=(v.axles||[]).filter(a=>a.type==='est');
  if(!(v.axles||[]).length)return html`<p class="text-xs text-mute">Sem eixos cadastrados</p>`;
  return html`<div class="relative mx-auto" style=${{width:md?'200px':'120px'}}>
@@ -839,17 +845,18 @@ function Aplicacao({s,mut,setM,initPlate}){
  const rm=a=>{if(posOf({axles:[a]}).some(p=>tireAt(p.key)))return setE('Retire os pneus do '+a.name+' antes de excluir o eixo.');
   mut(n=>{const x=n.vehicles.find(y=>y.plate===v.plate);x.axles=x.axles.filter(z=>z.id!==a.id)});setE('')};
  const moveAx=(i,d)=>mut(n=>{const x=n.vehicles.find(y=>y.plate===v.plate).axles,j=i+d;if(j<0||j>=x.length)return;[x[i],x[j]]=[x[j],x[i]]});
- const all=posOf(v),filled=all.filter(p=>tireAt(p.key)).length;
+ const LV=lvMap(s),all=posOf(v),filled=all.filter(p=>tireAt(p.key)).length;
  const body=v.axles.filter(a=>a.type!=='est'),spare=v.axles.filter(a=>a.type==='est');
  const wheel=p=>{const t=tireAt(p.key);
-  const bc=t?(t.tread==null?'#14532D':t.tread<=1.6?'var(--bad)':t.tread<=3?'#C2410C':'#14532D'):'var(--mute)';
-  const lbl=p.key+(t?' · '+t.id+', clique para substituir':' · vazio, clique para instalar');
+  const c=t&&LV[t.id],bc=t?undefined:'var(--mute)';
+  const lbl=p.key+(t?' · '+t.id+(c?' · '+lvTxt(c):'')+', clique para substituir':' · vazio, clique para instalar');
   return html`<div key=${p.key} class="relative shrink-0"><button type="button" title=${lbl} aria-label=${lbl} onClick=${()=>setM(t?{k:'swap',tire:t.id}:{k:'install',plate:v.plate,pos:p.key})}
-   class=${'tire flex h-24 w-14 flex-col items-center justify-center gap-1 '+(t?'':'tire-empty')} style=${{borderColor:bc}}>
+   class=${'tire flex h-24 w-14 flex-col items-center justify-center gap-1 '+(t?(c?c.lv:''):'tire-empty')} style=${bc?{borderColor:bc}:undefined}>
    ${t?html`<span class="max-w-full truncate rounded bg-white px-1 text-[11px] font-semibold leading-tight text-[#16181B]">${t.id}</span><span class="rounded bg-white px-1 text-[10px] font-semibold leading-tight tabular-nums text-[#16181B]">${t.tread==null?'—':Number(t.tread).toFixed(1)+' mm'}</span>`:html`<span class="rounded bg-panel px-1.5 text-lg leading-tight text-mute">+</span><span class="rounded bg-panel px-1 text-[10px] text-mute">vazio</span>`}</button>${t&&html`<button type="button" class="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full border border-line bg-panel text-xs text-ink" title="Corrigir instalação" aria-label=${'Corrigir instalação de '+t.id} onClick=${()=>setM({k:'editinst',tire:t.id})}>✎</button>`}</div>`};
  return html`<div class="flex flex-wrap gap-2 mb-4">${s.vehicles.map(x=>html`<button key=${x.plate} onClick=${()=>{setP(x.plate);setE('')}} class=${'rounded-md px-4 py-2 font-medium '+(v.plate===x.plate?'bg-brand text-onbrand':'border border-line')}>${x.plate}</button>`)}</div>
  <div class="mb-1"><span class="font-head text-3xl font-semibold">${v.plate}</span> <span class="text-mute">${v.model} · ${mv(s,v.plate,v.km)} · ${filled} de ${all.length} posições com pneu</span></div>
- <p class="text-sm text-mute mb-4">Clique em um pneu para substituí-lo. Clique no ✎ do pneu para corrigir a instalação. Clique em uma posição vazia para instalar. Contorno amarelo: sulco até 3 mm. Contorno vermelho: até 1,6 mm.</p>
+ <div class="mb-2 flex flex-wrap items-center gap-3 text-xs text-mute" aria-label="Legenda das cores dos pneus"><span class="flex items-center gap-1"><i class="tire-s" style=${{width:10,height:16}}></i>Normal</span><span class="flex items-center gap-1"><i class="tire-s warn" style=${{width:10,height:16}}></i>Atenção</span><span class="flex items-center gap-1"><i class="tire-s bad" style=${{width:10,height:16}}></i>Crítico</span><span>Passe o mouse no pneu para ver o motivo.</span></div>
+ <p class="text-sm text-mute mb-4">Clique em um pneu para substituí-lo. Clique no ✎ do pneu para corrigir a instalação. Clique em uma posição vazia para instalar. Pneu amarelo = atenção (sulco até 3 mm, perto da vida prevista ou DOT com 5 anos ou mais). Pneu vermelho = crítico (sulco até 1,6 mm ou passou da vida prevista).</p>
  <div class="grid lg:grid-cols-5 gap-5">
   <div class="lg:col-span-3 rounded-lg border border-line bg-panel p-4"><div class="max-w-md mx-auto">
    <div class="flex justify-between text-xs text-mute px-1 mb-1"><span>Esquerdo</span><span>Direito</span></div>
