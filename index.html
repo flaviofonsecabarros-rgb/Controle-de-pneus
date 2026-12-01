@@ -289,7 +289,7 @@ function ServicoForm({s,mut,close,init,plate}){
     <div class="mt-1 grid grid-cols-2 gap-x-4 gap-y-1">
      <div><span class="text-mute">Tipo: </span>${veh.kind==='equipamento'?'Equipamento':veh.kind==='implemento'?'Implemento':'Veículo'}</div>
      <div><span class="text-mute">${veh.kind==='implemento'?'Contagem: ':mt(s,veh.plate).eq?'Horímetro: ':'Km: '}</span>${veh.kind==='implemento'?'por tempo':Number(veh.km||0).toLocaleString('pt-BR')+' '+mt(s,veh.plate).u}</div>
-     <div><span class="text-mute">Empresa: </span>${veh.empresa||'—'}</div>
+     <div><span class="text-mute">Empresa: </span>${veh.empresa||'—'}</div>${veh.kind!=='implemento'&&html`<div><span class="text-mute">Tanque: </span>${veh.tank?veh.tank.toLocaleString('pt-BR')+' L':'não informado'}</div>`}
      <div><span class="text-mute">Pneus em uso: </span>${onTires.length}</div>
      <div class="col-span-2"><span class="text-mute">Último serviço: </span>${(()=>{const l=svcSorted((s.services||[]).filter(x=>x.plate===veh.plate))[0];return l?(SVC[l.type]||l.type)+' em '+l.date.split('-').reverse().join('/'):'nenhum registrado'})()}</div></div></div>`
     :findV(q).length>1?html`<div class="mt-2 text-sm" role="status"><p class="text-mute">Mais de um veículo com esses dígitos. Toque no correto:</p><div class="mt-1 flex flex-wrap gap-2">${findV(q).map(v=>html`<button type="button" key=${v.plate} onClick=${()=>{setQ(v.plate);pick(v)}} class="rounded-md border border-line bg-panel px-3 py-1.5 text-left"><b>${v.plate}</b> <span class="text-mute">${v.model}</span></button>`)}</div></div>`
@@ -363,6 +363,8 @@ function AbastForm({s,mut,close,init,plate}){
  const [err,setE]=useState('');
  const chPlate=e=>{const pl=e.target.value,v=s.vehicles.find(x=>x.plate===pl);setF(p=>({...p,plate:pl,km:edit?p.km:(v?String(v.km):p.km)}))};
  const cur=(s.vehicles.find(v=>v.plate===f.plate)||{}).km;
+ const tank=(s.vehicles.find(v=>v.plate===f.plate)||{}).tank||0;
+ const over=tank>0&&+f.liters>tank;
  const mp=priceAt(s.fuelPrices||{},f.date||''),mpk=priceKey(s.fuelPrices||{},f.date||'');
  const pu=f.price!==''?+f.price:mp;
  const total=pu>0&&f.liters!==''&&+f.liters>0?Math.round(+f.liters*pu*100)/100:0;
@@ -383,6 +385,7 @@ function AbastForm({s,mut,close,init,plate}){
   <${Fld} l="Litros abastecidos"><${Inp} type="number" step="0.01" v=${f.liters} on=${u('liters')} ph="0,00"/><//>
   <${Fld} l=${mp>0?'Preço por litro (R$) · vazio = preço da data':'Preço por litro (R$)'}><${Inp} type="number" step="0.001" v=${f.price} on=${u('price')} ph=${mp>0?'Data: '+mp.toFixed(3).replace('.',','):'0,000'}/><//>
   <${Fld} l="Valor total (R$) · calculado"><input class=${IN} readOnly tabIndex="-1" aria-live="polite" value=${pu>0&&total>0?brl(total):'—'}/><//>
+  ${(tank>0||over)&&html`<p class="col-span-2 -mt-1 text-sm ${over?'text-bad':'text-mute'}" role=${over?'alert':'status'}>${over?'Atenção: '+f2(+f.liters)+' L é mais que a capacidade do tanque ('+N(tank)+' L). Confira os litros ou a capacidade no cadastro do veículo.':'Capacidade do tanque: '+N(tank)+' L.'}</p>`}
   <div class="col-span-2"><${Fld} l="Tanque cheio?"><${Sel} v=${f.full} on=${u('full')} opts=${[['1','Sim, completei o tanque'],['0','Não, abastecimento parcial']]}/><//></div>
   <div class="col-span-2"><${Fld} l="Observação (opcional)"><${Inp} v=${f.note} on=${u('note')} ph="Posto, combustível..."/><//></div>
  </div><p class="mt-2 text-xs text-mute">O valor total é litros × preço por litro, calculado automaticamente. ${f.price!==''?'Usando o preço informado.':mp>0?'Usando o preço do litro de '+fmtD(mpk)+' ('+brl3(mp)+')'+(mpk===f.date?'.':', o último cadastrado até a data do abastecimento.'):'Não há preço cadastrado até a data do abastecimento; informe o preço ou cadastre o preço do litro por data na tela de abastecimentos.'} ${mt(s,f.plate).eq?'O horímetro do equipamento':'O km do veículo'} (${mv(s,f.plate,cur)} hoje) é atualizado automaticamente quando o valor informado for maior. O consumo médio (${mt(s,f.plate).eq?'L/h':'km/L'}) usa abastecimentos com tanque cheio.</p>
@@ -416,28 +419,31 @@ let FLEET_SEL='';
 const EMPRESAS=['RAF INFRAESTRUTURA LTDA','AMETA ENGENHARIA LTDA'];
 const empAll=s=>[...new Set((s.vehicles||[]).map(v=>v.empresa).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
 function VehicleForm({s,mut,close,kind,init}){
- const [f,u]=useF(init?{kind:init.kind||'veiculo',plate:init.plate,model:init.model,km:String(init.km),cc:'',empresa:init.empresa||'',spares:String((init.axles||[]).filter(a=>a.type==='est').length)}:{kind:kind==='equipamento'?'equipamento':kind==='implemento'?'implemento':'veiculo',plate:'',model:'',km:'',cc:'',empresa:'',spares:'1'});const [err,setE]=useState('');
+ const [f,u]=useF(init?{kind:init.kind||'veiculo',plate:init.plate,model:init.model,km:String(init.km),cc:'',empresa:init.empresa||'',tank:init.tank?String(init.tank):'',spares:String((init.axles||[]).filter(a=>a.type==='est').length)}:{kind:kind==='equipamento'?'equipamento':kind==='implemento'?'implemento':'veiculo',plate:'',model:'',km:'',cc:'',empresa:'',tank:'',spares:'1'});const [err,setE]=useState('');
  const eq=f.kind==='equipamento',imp=f.kind==='implemento';
  const save=()=>{const p=f.plate.trim().toUpperCase(),o=init.plate;
   if(!p||!f.model.trim())return setE(eq||imp?'Informe a identificação e o modelo.':'Informe placa e modelo.');
   if(p!==o&&s.vehicles.some(v=>v.plate===p))return setE(eq||imp?'Essa identificação já está cadastrada.':'Essa placa já está cadastrada.');
   if(!imp&&(f.km===''||+f.km<0))return setE(eq?'Informe o horímetro atual.':'Informe a quilometragem atual.');
+  if(f.tank!==''&&!(+f.tank>0&&+f.tank<=2000))return setE('Capacidade do tanque inválida. Informe os litros (entre 1 e 2000) ou deixe em branco.');
   const nSp=+f.spares,cur=s.vehicles.find(x=>x.plate===o),esAx=((cur&&cur.axles)||[]).filter(a=>a.type==='est');
   const occ=esAx.slice(nSp).find(a=>s.tires.some(t=>t.status==='uso'&&t.plate===o&&t.pos===a.name));
   if(occ)return setE('Retire o pneu do '+occ.name+' antes de reduzir a quantidade de estepes.');
   const bad=imp?null:s.tires.find(t=>t.status==='uso'&&t.plate===o&&t.kmIn!=null&&t.kmIn>+f.km);
   if(bad)return setE((eq?'O horímetro':'O km')+' não pode ficar menor que o do pneu '+bad.id+' quando foi instalado ('+N(bad.kmIn)+').');
-  mut(n=>{const v=n.vehicles.find(x=>x.plate===o);if(!v)return;v.model=f.model.trim();v.empresa=f.empresa.trim().toUpperCase();v.km=imp?0:+f.km;v.kind=f.kind;v.axles=withSpares(v.axles||[],nSp);
+  mut(n=>{const v=n.vehicles.find(x=>x.plate===o);if(!v)return;v.model=f.model.trim();v.empresa=f.empresa.trim().toUpperCase();if(!imp&&f.tank!=='')v.tank=+f.tank;else delete v.tank;v.km=imp?0:+f.km;v.kind=f.kind;v.axles=withSpares(v.axles||[],nSp);
    if(p!==o){v.plate=p;['tires','history','services','fuel','alloc'].forEach(k=>(n[k]||[]).forEach(x=>{if(x.plate===o)x.plate=p}));n.vehicles.sort(byPlate)}});
   FLEET_SEL=p;close()};
  const sub=()=>{if(init)return save();const p=f.plate.trim().toUpperCase();
   if(!p||!f.model.trim())return setE(eq||imp?'Informe a identificação e o modelo.':'Informe placa e modelo.');
   if(s.vehicles.some(v=>v.plate===p))return setE(eq||imp?'Essa identificação já está cadastrada.':'Essa placa já está cadastrada.');
   if(!imp&&(f.km===''||+f.km<0))return setE(eq?'Informe o horímetro atual.':'Informe a quilometragem atual.');
-  mut(n=>{n.vehicles.push({plate:p,model:f.model.trim(),km:imp?0:+f.km,kind:f.kind,empresa:f.empresa.trim().toUpperCase(),axles:withSpares(defAxles(),+f.spares)});n.vehicles.sort(byPlate);if(f.cc){n.alloc=n.alloc||[];n.alloc.push({id:Math.max(0,...n.alloc.map(a=>a.id))+1,plate:p,cc:f.cc,date:'',note:'Cadastro inicial'})}});close()};
+  if(f.tank!==''&&!(+f.tank>0&&+f.tank<=2000))return setE('Capacidade do tanque inválida. Informe os litros (entre 1 e 2000) ou deixe em branco.');
+  mut(n=>{n.vehicles.push({plate:p,model:f.model.trim(),km:imp?0:+f.km,kind:f.kind,empresa:f.empresa.trim().toUpperCase(),...(!imp&&f.tank!==''?{tank:+f.tank}:{}),axles:withSpares(defAxles(),+f.spares)});n.vehicles.sort(byPlate);if(f.cc){n.alloc=n.alloc||[];n.alloc.push({id:Math.max(0,...n.alloc.map(a=>a.id))+1,plate:p,cc:f.cc,date:'',note:'Cadastro inicial'})}});close()};
  return html`<div class="grid gap-3"><${Fld} l="Tipo de cadastro"><${Sel} v=${f.kind} on=${u('kind')} opts=${[['veiculo','Veículo (conta quilometragem, km)'],['equipamento','Equipamento (conta horímetro, horas)'],['implemento','Implemento (sem km nem horímetro, conta por tempo)']]}/><//>
   <${Fld} l=${eq||imp?'Identificação / patrimônio':'Placa'}><${Inp} v=${f.plate} on=${u('plate')} ph=${eq?'EQ-001':imp?'IMP-001':'ABC-1D23'}/><//><${Fld} l="Modelo"><${Inp} v=${f.model} on=${u('model')}/><//>
   <${Fld} l="Empresa responsável (opcional)"><${Sel} v=${f.empresa} on=${u('empresa')} opts=${[['','Não informada'],...EMPRESAS.map(x=>[x,x]),...(f.empresa&&!EMPRESAS.includes(f.empresa)?[[f.empresa,f.empresa+' (cadastro anterior)']]:[])]}/><//>
+  ${!imp&&html`<${Fld} l="Capacidade do tanque de combustível (litros)"><${Inp} type="number" step="1" v=${f.tank} on=${u('tank')} ph="Ex.: 300"/><//>`}
   <${Fld} l="Estepes (até 2)"><${Sel} v=${f.spares} on=${u('spares')} opts=${[['0','Sem estepe'],['1','1 estepe'],['2','2 estepes'],...(+f.spares>MAXEST?[[f.spares,f.spares+' estepes (cadastro anterior)']]:[])]}/><//>
   ${!imp&&html`<${Fld} l=${eq?'Horímetro atual (h)':'Km atual'}><${Inp} type="number" step=${eq?'0.1':'1'} v=${f.km} on=${u('km')}/><//>`}${!init&&ccAll(s).length>0&&html`<${Fld} l="Centro de custo (opcional)"><${Sel} v=${f.cc} on=${u('cc')} opts=${[['','Sem centro de custo'],...ccAll(s).map(c=>[c.id,c.name])]}/><//>`}</div>
   ${init&&html`<p class="mt-3 rounded-md border border-line bg-bg p-3 text-xs text-mute">Ao mudar a placa ou identificação, todos os pneus, abastecimentos, serviços, histórico e transferências dessa unidade acompanham o novo nome. Mudar o tipo troca a unidade de medida (km ou horas) nas telas; os números já lançados não são convertidos.</p>`}
@@ -666,7 +672,7 @@ function Dashboard({s,go,setM}){
    ['Pneus em uso',uso.length,brl(uso.reduce((a,t)=>a+(t.price||0),0))+' em valor de compra','var(--ok)','aplic'],
    ['Alertas de troca',als.length,als.filter(a=>a.lv==='bad').length+' críticos','var(--bad)',null],
    ['Gasto em pneus',tg,'compra e eventos · '+ntg+' de '+list.length+' '+(eq?'equipamentos':'veículos'),'var(--accent)','rel'],
-   ['Gasto em serviços',svv,sv.length+(sv.length===1?' serviço':' serviços'),'var(--ok)','serv'],
+    ['Gasto em serviços',svv,sv.length+(sv.length===1?' serviço':' serviços'),'var(--ok)','serv'],
    ['Gasto em combustível',fv,fu.length+(fu.length===1?' abastecimento':' abastecimentos')+' · '+fl.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' L','var(--warn)','fuel']]};
  });
  return html`${!s.tires.length&&html`<div class="mb-5 rounded-md border border-line bg-panel p-4 text-sm"><div class="font-head text-xl font-semibold mb-1">Sistema pronto para uso</div>Comece cadastrando os veículos na aba Frota e os pneus na aba Pneus. Depois, monte os eixos de cada veículo na aba Aplicação.<div class="mt-3 flex gap-2"><${Btn} p=${1} on=${()=>go('frota')}>Cadastrar veículo<//><${Btn} on=${()=>go('pneus')}>Cadastrar pneu<//></div></div>`}<div class="font-head text-2xl font-semibold mb-3">Pneus (geral)</div><div class="grid grid-cols-2 lg:grid-cols-5 gap-3">${cards.map((x,i)=>html`<div key=${x[0]} class="relative overflow-hidden rounded-md border border-line bg-panel p-4 pl-5 max-lg:last:col-span-2"><i class="absolute inset-y-0 left-0 w-1.5" style=${{background:CC[i]}}></i><div class="flex items-start justify-between"><div class="text-sm text-mute">${x[0]}</div><span style=${{color:CC[i]}}><${TireIcon} s=${26}/></span></div><div class="font-head text-6xl font-semibold leading-none mt-2">${x[1]}</div><div class="text-sm text-mute mt-2">${x[2]}</div></div>`)}</div>
@@ -835,7 +841,7 @@ function Fleet({s,setM}){
   return html`<button type="button" key=${x.plate} onClick=${()=>setP(x.plate)} class="flex min-w-0 flex-col overflow-hidden rounded-lg border border-line bg-panel p-4 text-left hover:border-brand focus:outline-none focus:ring-2 focus:ring-accent" aria-label=${(eq?'Equipamento ':imp?'Implemento ':'Veículo ')+x.plate+', abrir detalhes'}>
    <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1"><div class="min-w-0 break-all font-head text-2xl font-semibold leading-none">${x.plate}</div><span class="shrink-0 rounded-full border border-line px-2 py-0.5 text-xs text-mute">${eq?'Equipamento':imp?'Implemento':'Veículo'}</span></div>
    <div class="mt-1 mb-2 break-words text-sm text-mute">${x.model}</div>
-   ${row(imp?'Medição':eq?'Horímetro':'Km',imp?'Por tempo (sem km)':mv(s,x.plate,x.km),1)}${row('Empresa',x.empresa||'—')}${row('Centro de custo',ccNm(s,ccNow(s,x.plate)))}${row('Pneus instalados',fill+' de '+all.length)}
+   ${row(imp?'Medição':eq?'Horímetro':'Km',imp?'Por tempo (sem km)':mv(s,x.plate,x.km),1)}${row('Empresa',x.empresa||'—')}${!imp&&row('Tanque',x.tank?N(x.tank)+' L':'não informado')}${row('Centro de custo',ccNm(s,ccNow(s,x.plate)))}${row('Pneus instalados',fill+' de '+all.length)}
    <div class="mt-3 w-20 max-w-full self-start"><${VehMini} s=${s} v=${x}/></div></button>`};
  const vs=s.vehicles.filter(x=>x.kind!=='equipamento'&&x.kind!=='implemento'),es=s.vehicles.filter(x=>x.kind==='equipamento'),ims=s.vehicles.filter(x=>x.kind==='implemento');
  if(!open||!v)return html`<div class="grid gap-5"><div class="flex flex-wrap items-center gap-2"><${Btn} p=${1} on=${()=>setM({k:'vehicle'})}>Novo veículo<//><${Btn} on=${()=>setM({k:'vehicle',kind:'equipamento'})}>Novo equipamento<//><${Btn} on=${()=>setM({k:'vehicle',kind:'implemento'})}>Novo implemento<//><${Btn} on=${()=>setM({k:'pdfinst'})}>Instalar pneus via PDF<//><span class="text-sm text-mute sm:ml-auto">Clique em um cadastro para ver os pneus e as informações.</span></div>
@@ -845,7 +851,7 @@ function Fleet({s,setM}){
   ${ims.length>0&&html`<section><h2 class="mb-2 font-head text-xl font-semibold">Implementos <span class="text-base font-normal text-mute">(${ims.length})</span></h2><div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">${ims.map(card)}</div></section>`}</div>`;
  return html`<div class="flex flex-wrap items-center gap-2 mb-4"><${Btn} on=${()=>setOpen(false)}>← Todos os cadastros<//>
   <div class="sm:ml-auto flex gap-2"><${Btn} p=${1} on=${()=>setM({k:'install',plate:v.plate})}>Instalar pneu<//><${Btn} on=${()=>setM({k:'remove'})}>Retirar pneu<//></div></div>
- <div class="mb-4"><span class="font-head text-3xl font-semibold">${v.plate}</span> <span class="text-mute">${v.model} · ${v.kind==='implemento'?'Implemento · sem km nem horímetro (contagem por tempo)':(v.kind==='equipamento'?'Equipamento · horímetro ':'')+mv(s,v.plate,v.km)}</span><div class="mt-1 flex flex-wrap items-center gap-2 text-sm"><span class="text-mute">Empresa responsável:</span><b>${v.empresa||'—'}</b><${Btn} sm=${1} on=${()=>setM({k:'vedit',plate:v.plate})}>Editar cadastro<//></div>
+ <div class="mb-4"><span class="font-head text-3xl font-semibold">${v.plate}</span> <span class="text-mute">${v.model} · ${v.kind==='implemento'?'Implemento · sem km nem horímetro (contagem por tempo)':(v.kind==='equipamento'?'Equipamento · horímetro ':'')+mv(s,v.plate,v.km)}</span><div class="mt-1 flex flex-wrap items-center gap-2 text-sm"><span class="text-mute">Empresa responsável:</span><b>${v.empresa||'—'}</b>${v.kind!=='implemento'&&html`<span class="text-mute">· Tanque:</span><b>${v.tank?N(v.tank)+' L':'não informado'}</b>`}<${Btn} sm=${1} on=${()=>setM({k:'vedit',plate:v.plate})}>Editar cadastro<//></div>
  <div class="mt-1 flex flex-wrap items-center gap-2 text-sm"><span class="text-mute">Centro de custo:</span><b>${ccNm(s,ccNow(s,v.plate))}</b><${Btn} sm=${1} on=${()=>setM({k:'transf',plates:[v.plate]})}>Transferir<//></div></div>
  <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">${posOf(v).map(({key:p})=>{const t=s.tires.find(x=>x.status==='uso'&&x.plate===v.plate&&x.pos===p);
   return html`<div key=${p} class=${'rounded-lg p-4 bg-panel '+(t?'border border-line':'border border-dashed border-line')}><div class="font-head text-lg font-semibold">${p}</div>
