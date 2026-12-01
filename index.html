@@ -1368,7 +1368,13 @@ const docCur=(s,pl,t)=>{let b=null;(s.docs||[]).forEach(d=>{if(d.plate===pl&&d.t
 const docWorst=(s,pl)=>{let w='';DOCT.forEach(t=>{const x=docSt(docCur(s,pl,t));if(!x)return;if(x.lv==='bad')w='bad';else if(x.lv==='warn'&&w!=='bad')w='warn';else if(!w)w='ok'});return w};
 const docTxt=(s,pl,t)=>{const d=docCur(s,pl,t),x=docSt(d);return d?html`<span style=${{color:x.c}}>● ${x.t}</span> <span class="font-normal text-mute">· vence ${fmtD(d.due)}</span>`:html`<span class="font-normal text-mute">sem registro</span>`};
 const DocChip=({x,children})=>html`<span class="inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold" style=${{background:x.c,color:x.lv==='warn'?'#1a1a1a':'#fff'}}>${children}</span>`;
+const DOCMAX=5*1024*1024;
+const fileApi=()=>window.__frotaFiles||null;
+const fileDel=async paths=>{const a=fileApi();paths=(paths||[]).filter(Boolean);if(!a||!paths.length)return;try{await a.sb.storage.from('documentos').remove(paths)}catch(e){}};
+const fileOpen=async path=>{const a=fileApi();if(!a)return false;const w=window.open('','_blank');try{const r=await a.sb.storage.from('documentos').createSignedUrl(path,300);if(r.error||!r.data||!r.data.signedUrl)throw new Error('x');if(w)w.location.href=r.data.signedUrl;else window.location.href=r.data.signedUrl;return true}catch(e){if(w)w.close();return false}};
 function Documentos({s,mut,setM}){
+ const [fm,setFm]=useState('');
+ const openPdf=async f=>{setFm('Abrindo o PDF…');const ok=await fileOpen(f.path);setFm(ok?'':'Não foi possível abrir o PDF agora. Confira a internet e tente de novo.')};
  const [pl,setPl]=useState('');const [tp,setTp]=useState('');const [sit,setSit]=useState('');const [del,setDel]=useState('');
  const all=s.docs||[],cur=[];
  s.vehicles.forEach(v=>DOCT.forEach(t=>{const d=docCur(s,v.plate,t);if(d)cur.push({d,v,t,x:docSt(d)})}));
@@ -1383,15 +1389,16 @@ function Documentos({s,mut,setM}){
   <div class="w-40"><${Sel} v=${tp} on=${e=>setTp(e.target.value)} opts=${[['','CIV e CIPP'],['CIV','Só CIV'],['CIPP','Só CIPP']]}/></div>
   <div class="sm:ml-auto"><${Btn} p=${1} on=${()=>setM({k:'doc',plate:pl||undefined,type:tp||undefined})}>Lançar documento<//></div></div>
  <div class="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3"><${Tile2} l="Vencidos" n=${cnt('bad')} lv="bad" c="var(--bad)"/><${Tile2} l="Vencem em até 30 dias" n=${cnt('warn')} lv="warn" c="var(--warn)"/><${Tile2} l="No prazo" n=${cnt('ok')} lv="ok" c="var(--ok)"/></div>
+ ${fm&&html`<p class="mb-3 rounded-md border border-line bg-panel p-2 text-sm" role="status">${fm}</p>`}
  <div class="mb-1 font-head text-xl font-semibold">Situação atual dos documentos</div>
  <p class="mb-2 text-sm text-mute">Vale sempre o lançamento com o vencimento mais distante de cada veículo. Verde: no prazo. Amarelo: faltam 30 dias ou menos. Vermelho: vencido. ${sit?'Filtrando só uma situação; toque no quadro de novo para ver todas.':''}</p>
  <div class="mb-5 overflow-x-auto rounded-lg border border-line bg-panel"><table class="tbl w-full whitespace-nowrap text-sm"><thead><tr class="text-left text-mute">${['Veículo','Documento','Executada em','Vencimento','Situação','Nº / observação',''].map(c=>html`<th key=${c} class="font-medium px-3 py-2">${c}</th>`)}</tr></thead><tbody>
-  ${rows.map(r=>html`<tr key=${r.v.plate+r.t} class="border-t border-line"><td class="px-3 py-2 font-semibold">${r.v.plate}<div class="text-xs font-normal text-mute">${r.v.model}</div></td><td class="px-3 py-2 font-semibold">${r.t}</td><td class="px-3 py-2">${fmtD(r.d.done)}</td><td class="px-3 py-2">${fmtD(r.d.due)}</td><td class="px-3 py-2"><${DocChip} x=${r.x}>${r.x.t}<//></td><td class="px-3 py-2 max-w-[260px] truncate" title=${(r.d.num||'')+' '+(r.d.note||'')}>${[r.d.num,r.d.note].filter(Boolean).join(' · ')||'—'}</td><td class="px-3 py-2 text-right"><span class="inline-flex gap-2"><${Btn} sm=${1} on=${()=>setM({k:'doc',plate:r.v.plate,type:r.t})}>Renovar<//><${Btn} sm=${1} on=${()=>setM({k:'doc',doc:r.d})}>Editar<//></span></td></tr>`)}
+  ${rows.map(r=>html`<tr key=${r.v.plate+r.t} class="border-t border-line"><td class="px-3 py-2 font-semibold">${r.v.plate}<div class="text-xs font-normal text-mute">${r.v.model}</div></td><td class="px-3 py-2 font-semibold">${r.t}</td><td class="px-3 py-2">${fmtD(r.d.done)}</td><td class="px-3 py-2">${fmtD(r.d.due)}</td><td class="px-3 py-2"><${DocChip} x=${r.x}>${r.x.t}<//></td><td class="px-3 py-2 max-w-[260px] truncate" title=${(r.d.num||'')+' '+(r.d.note||'')}>${[r.d.num,r.d.note].filter(Boolean).join(' · ')||'—'}</td><td class="px-3 py-2 text-right"><span class="inline-flex gap-2">${r.d.file&&fileApi()&&html`<${Btn} sm=${1} on=${()=>openPdf(r.d.file)}>Abrir / Imprimir PDF<//>`}<${Btn} sm=${1} on=${()=>setM({k:'doc',plate:r.v.plate,type:r.t})}>Renovar<//><${Btn} sm=${1} on=${()=>setM({k:'doc',doc:r.d})}>Editar<//></span></td></tr>`)}
  </tbody></table>${!rows.length&&html`<p class="p-4 text-sm text-mute">${all.length?'Nenhum documento com esse filtro.':'Nenhum documento lançado ainda. Clique em Lançar documento: informe a placa, a data em que a inspeção foi executada e a data de vencimento.'}</p>`}</div>
  ${without.some(w=>w.l.length)&&html`<div class="mb-5 rounded-md border border-dashed border-line p-3 text-sm text-mute">${without.map(w=>w.l.length?html`<div key=${w.t}><b class="text-ink">${w.t}:</b> ${w.l.length} ${w.l.length===1?'veículo ainda sem registro':'veículos ainda sem registro'}${w.l.length<=12?' ('+w.l.join(', ')+')':''}.</div>`:null)}</div>`}
  <div class="mb-1 font-head text-xl font-semibold">Histórico de lançamentos</div>
  <div class="overflow-x-auto rounded-lg border border-line bg-panel"><table class="tbl w-full whitespace-nowrap text-sm"><thead><tr class="text-left text-mute">${['Executada em','Veículo','Documento','Vencimento','Situação','Nº / observação',''].map(c=>html`<th key=${c} class="font-medium px-3 py-2">${c}</th>`)}</tr></thead><tbody>
-  ${hist.map(d=>{const x=docSt(d),c=isCur(d);return html`<tr key=${d.id} class="border-t border-line"><td class="px-3 py-2">${fmtD(d.done)}</td><td class="px-3 py-2 font-semibold">${d.plate}</td><td class="px-3 py-2">${d.type}</td><td class="px-3 py-2">${fmtD(d.due)}</td><td class="px-3 py-2">${c?html`<${DocChip} x=${x}>${x.t}<//>`:html`<span class="text-mute">Substituído por lançamento mais novo</span>`}</td><td class="px-3 py-2 max-w-[260px] truncate">${[d.num,d.note].filter(Boolean).join(' · ')||'—'}</td><td class="px-3 py-2 text-right"><span class="inline-flex gap-2"><${Btn} sm=${1} on=${()=>setM({k:'doc',doc:d})}>Editar<//>${del===d.id?html`<${Btn} sm=${1} on=${()=>{mut(n=>{n.docs=(n.docs||[]).filter(y=>y.id!==d.id)});setDel('')}}>Confirmar exclusão<//>`:html`<${Btn} sm=${1} on=${()=>setDel(d.id)}>Excluir<//>`}</span></td></tr>`})}
+  ${hist.map(d=>{const x=docSt(d),c=isCur(d);return html`<tr key=${d.id} class="border-t border-line"><td class="px-3 py-2">${fmtD(d.done)}</td><td class="px-3 py-2 font-semibold">${d.plate}</td><td class="px-3 py-2">${d.type}</td><td class="px-3 py-2">${fmtD(d.due)}</td><td class="px-3 py-2">${c?html`<${DocChip} x=${x}>${x.t}<//>`:html`<span class="text-mute">Substituído por lançamento mais novo</span>`}</td><td class="px-3 py-2 max-w-[260px] truncate">${[d.num,d.note].filter(Boolean).join(' · ')||'—'}</td><td class="px-3 py-2 text-right"><span class="inline-flex gap-2">${d.file&&fileApi()&&html`<${Btn} sm=${1} on=${()=>openPdf(d.file)}>Abrir / Imprimir PDF<//>`}<${Btn} sm=${1} on=${()=>setM({k:'doc',doc:d})}>Editar<//>${del===d.id?html`<${Btn} sm=${1} on=${()=>{mut(n=>{n.docs=(n.docs||[]).filter(y=>y.id!==d.id)});if(d.file)fileDel([d.file.path]);setDel('')}}>Confirmar exclusão<//>`:html`<${Btn} sm=${1} on=${()=>setDel(d.id)}>Excluir<//>`}</span></td></tr>`})}
  </tbody></table>${!hist.length&&html`<p class="p-4 text-sm text-mute">Sem lançamentos.</p>`}</div>`}
 function DocForm({s,mut,close,init,plate,type}){
  const edit=!!init;
@@ -1400,17 +1407,34 @@ function DocForm({s,mut,close,init,plate,type}){
  const v0=s.vehicles.find(v=>v.plate===(init?init.plate:plate));
  const [f,u,setF]=useF(init?{plate:init.plate,type:init.type,done:init.done,due:init.due,num:init.num||'',note:init.note||''}:{plate:v0?v0.plate:'',type:type||'CIV',done:today(),due:'',num:'',note:''});
  const [q,setQ]=useState(init?init.plate:(v0?v0.plate:''));const [err,setE]=useState('');
+ const [fl,setFl]=useState(null);const [rm,setRm]=useState(false);const [bz,setBz]=useState(false);const api=fileApi();
+ const pickF=e=>{const x=e.target.files&&e.target.files[0];if(!x)return;const isPdf=x.type==='application/pdf'||/\.pdf$/i.test(x.name);if(!isPdf){e.target.value='';setFl(null);return setE('Escolha um arquivo em PDF.')}if(x.size>DOCMAX){e.target.value='';setFl(null);return setE('Este PDF tem '+(x.size/1048576).toFixed(1).replace('.',',')+' MB. O limite é 5 MB. Reduza o arquivo ou escaneie com menos qualidade.')}setE('');setRm(false);setFl(x)};
  const veh=s.vehicles.find(v=>v.plate===f.plate),cands=findV(q);
  const chPlate=e=>{const t=e.target.value.toUpperCase();setQ(t);const c=findV(t);setF(p=>({...p,plate:c.length===1?c[0].plate:''}))};
  const st=f.due?docSt({due:f.due}):null,last=veh?docCur(s,veh.plate,f.type):null;
- const sub=()=>{
+ const sub=async()=>{
+  if(bz)return;
   if(!f.plate)return setE(!nk(q)?'Digite a placa do veículo.':cands.length>1?'Mais de um veículo termina com esses dígitos. Toque na placa certa na lista.':nk(q).length<4?'Digite pelo menos os 4 últimos dígitos da placa.':'Placa não cadastrada. Confira os dígitos.');
   if(!f.done)return setE('Informe a data em que a inspeção foi executada.');
   if(!f.due)return setE('Informe a data de vencimento.');
   if(f.due<f.done)return setE('O vencimento não pode ser antes da data executada.');
   const d={plate:f.plate,type:f.type,done:f.done,due:f.due,num:f.num.trim(),note:f.note.trim()};
   if((s.docs||[]).some(x=>(!edit||x.id!==init.id)&&x.plate===d.plate&&x.type===d.type&&x.done===d.done&&x.due===d.due))return setE('Este documento já está lançado (mesmo veículo, tipo e datas). Para corrigir, use Editar no lançamento existente.');
-  mut(n=>{n.docs=n.docs||[];if(edit){const i=n.docs.findIndex(x=>x.id===init.id);if(i>=0)n.docs[i]={...n.docs[i],...d}}else n.docs.push({...d,id:Math.max(0,...n.docs.map(x=>x.id||0))+1})});
+  const myId=edit?init.id:Math.max(0,...(s.docs||[]).map(x=>x.id||0))+1;
+  const olds=[];
+  if(api){
+   if(edit&&init.file&&(fl||rm))olds.push(init.file.path);
+   if(fl){(s.docs||[]).forEach(x=>{if(x.id!==myId&&x.plate===d.plate&&x.type===d.type&&x.file)olds.push(x.file.path)});
+    setBz(true);setE('');const path=Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.pdf';let r;
+    try{r=await api.sb.storage.from('documentos').upload(path,fl,{contentType:'application/pdf',upsert:false})}catch(x){r={error:x}}
+    setBz(false);if(r.error)return setE('Não foi possível enviar o PDF agora. Confira a internet e tente de novo. Nada foi salvo.');
+    d.file={path,name:fl.name,size:fl.size}}
+   else if(edit&&init.file&&!rm)d.file=init.file}
+  const keep=!!d.file;
+  mut(n=>{n.docs=n.docs||[];
+   if(fl)n.docs.forEach(x=>{if(x.id!==myId&&x.plate===d.plate&&x.type===d.type&&x.file)delete x.file});
+   if(edit){const i=n.docs.findIndex(x=>x.id===init.id);if(i>=0){const o={...n.docs[i],...d};if(!keep)delete o.file;n.docs[i]=o}}else n.docs.push({...d,id:myId})});
+  if(olds.length)fileDel(olds);
   close()};
  if(!s.vehicles.length)return html`<p class="text-sm">Cadastre um veículo na aba Frota antes de lançar documentos.</p>`;
  return html`<div class="grid grid-cols-2 gap-3">
@@ -1423,6 +1447,12 @@ function DocForm({s,mut,close,init,plate,type}){
   <${Fld} l="Data de vencimento"><${Inp} type="date" v=${f.due} on=${u('due')}/><//>
   <${Fld} l="Nº do certificado (opcional)"><${Inp} v=${f.num} on=${u('num')} ph="Ex.: 123456"/><//>
   <${Fld} l="Observação (opcional)"><${Inp} v=${f.note} on=${u('note')} ph="Organismo, local..."/><//>
+  ${api&&html`<div class="col-span-2 rounded-md border border-line bg-bg p-3 text-sm"><div class="font-medium">Arquivo PDF do documento (opcional, até 5 MB)</div>
+   ${edit&&init.file&&!rm&&!fl?html`<p class="mt-1">Anexado: <b>${init.file.name}</b> <button type="button" class="ml-2 underline" onClick=${()=>setRm(true)}>Remover PDF</button></p>`:''}
+   ${rm&&!fl?html`<p class="mt-1 text-mute">O PDF será apagado ao salvar. <button type="button" class="ml-2 underline" onClick=${()=>setRm(false)}>Desfazer</button></p>`:''}
+   <input type="file" accept="application/pdf,.pdf" onChange=${pickF} class="mt-2 block w-full text-sm" aria-label="Escolher PDF"/>
+   ${fl?html`<p class="mt-1 text-mute">Selecionado: ${fl.name} (${(fl.size/1048576).toFixed(1).replace('.',',')} MB)</p>`:''}
+   <p class="mt-1 text-xs text-mute">${edit&&init.file?'Ao escolher outro PDF, o anterior é apagado automaticamente.':'Ao anexar um PDF novo para este veículo e documento, o PDF antigo é apagado automaticamente.'} ${bz?'Enviando…':''}</p></div>`}
   ${st&&html`<p class="col-span-2 text-sm" role="status"><span class="text-mute">Situação com essas datas: </span><${DocChip} x=${st}>${st.t}<//></p>`}
   ${!edit&&last&&html`<p class="col-span-2 text-xs text-mute">O último ${f.type} lançado desse veículo vence em ${fmtD(last.due)}. Este novo lançamento passa a valer se vencer depois dele.</p>`}
  </div><${Foot} err=${err} close=${close} ok=${sub} label=${edit?'Salvar documento':'Lançar documento'}/>`}
@@ -2011,6 +2041,7 @@ function Root(){
   ver.current=r.data[0].versao;if(pend.current){setSt('pendente');timer.current=setTimeout(()=>fl.current(),300)}else setSt('salvo')};
  fl.current=flush;
  const sync={role:me?me.perfil:'consulta',sb,email:mail.current,nome:me?me.nome:'',save:d=>{if(role.current==='consulta')return;pend.current=d;if(conf.current)return;setSt('pendente');clearTimeout(timer.current);timer.current=setTimeout(()=>fl.current(),800)}};
+ window.__frotaFiles=(sb&&me&&me.perfil!=='consulta')?{sb}:(sb&&me?{sb,ro:1}:null);
  const pull=async keep=>{const {data,error}=await sb.from('estado_frota').select('dados,versao').eq('id',1).maybeSingle();if(error||!data)return setSt('erro');
   ver.current=data.versao;conf.current=false;
   if(keep){setSt('pendente');fl.current()}else{pend.current=null;setRemote({dados:data.dados,tick:Date.now()});setSt('salvo')}};
