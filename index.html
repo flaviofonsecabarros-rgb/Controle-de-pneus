@@ -17,11 +17,11 @@ window.claude={use:async function(n){if(n!=='downloads')return null;return{save:
 </script>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-<script>tailwind.config={theme:{extend:{fontFamily:{head:['"Barlow Condensed"','"Arial Narrow"','sans-serif'],body:['Barlow','system-ui','sans-serif']},colors:{bg:'var(--bg)',panel:'var(--panel)',ink:'var(--ink)',mute:'var(--mute)',line:'var(--line)',brand:'var(--brand)',onbrand:'var(--onbrand)',warn:'var(--warn)',bad:'var(--bad)',ok:'var(--ok)',accent:'var(--accent)',onaccent:'var(--onaccent)'}}}}</script>
+<script>tailwind.config={theme:{extend:{fontFamily:{head:['"Barlow Condensed"','"Arial Narrow"','sans-serif'],body:['Barlow','system-ui','sans-serif']},colors:{bg:'var(--bg)',panel:'var(--panel)',ink:'var(--ink)',mute:'var(--mute)',line:'var(--line)',brand:'var(--brand)',onbrand:'var(--onbrand)',warn:'var(--warn)',bad:'var(--bad)',ok:'var(--ok)',info:'var(--info)',accent:'var(--accent)',onaccent:'var(--onaccent)'}}}}</script>
 <style>
-:root{--bg:#E6E8EB;--panel:#FFFFFF;--ink:#16181B;--mute:#5B616A;--line:#D3D7DC;--brand:#1B1D20;--onbrand:#FFFFFF;--accent:#F5B800;--onaccent:#16181B;--warn:#B45309;--bad:#C0281C;--ok:#1F7A45;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1113;--panel:#1A1D21;--ink:#ECEEF0;--mute:#9AA1AB;--line:#2D3238;--brand:#2E3338;--onbrand:#F3F4F6;--warn:#F0A02A;--bad:#F0786F;--ok:#5CC48A;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0F1113;--panel:#1A1D21;--ink:#ECEEF0;--mute:#9AA1AB;--line:#2D3238;--brand:#2E3338;--onbrand:#F3F4F6;--warn:#F0A02A;--bad:#F0786F;--ok:#5CC48A;color-scheme:dark}
+:root{--bg:#E6E8EB;--panel:#FFFFFF;--ink:#16181B;--mute:#5B616A;--line:#D3D7DC;--brand:#1B1D20;--onbrand:#FFFFFF;--accent:#F5B800;--onaccent:#16181B;--warn:#B45309;--bad:#C0281C;--ok:#1F7A45;--info:#1D5FB8;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1113;--panel:#1A1D21;--ink:#ECEEF0;--mute:#9AA1AB;--line:#2D3238;--brand:#2E3338;--onbrand:#F3F4F6;--warn:#F0A02A;--bad:#F0786F;--ok:#5CC48A;--info:#6AA9F5;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0F1113;--panel:#1A1D21;--ink:#ECEEF0;--mute:#9AA1AB;--line:#2D3238;--brand:#2E3338;--onbrand:#F3F4F6;--warn:#F0A02A;--bad:#F0786F;--ok:#5CC48A;--info:#6AA9F5;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{background:var(--bg);color:var(--ink);font-family:Barlow,system-ui,sans-serif;margin:0}
 button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -58,7 +58,7 @@ const html=htm.bind(React.createElement);
 const KEY='frota-pneus-v2';
 const POS=['Dianteiro Esquerdo','Dianteiro Direito','Tração Esquerdo Externo','Tração Esquerdo Interno','Tração Direito Interno','Tração Direito Externo','Estepe'];
 const ST={uso:'Em uso',estoque:'Estoque',recapagem:'Recapagem',sucata:'Sucata'};
-const STC={uso:'border border-ok text-ok',estoque:'border border-line text-ink',recapagem:'border border-warn text-warn',sucata:'border border-bad text-bad'};
+const STC={uso:'border border-ok text-ok',estoque:'border border-info text-info',recapagem:'border border-info text-info',sucata:'border border-info text-info'};
 const CONDL={novo:'Novo',recapado:'Recapado',usado:'Usado'};
 const BRANDS=['Advance', 'Aeolus', 'Alliance', 'Amberstone', 'Annaite', 'Apollo', 'Armour', 'Atlas', 'Aufine', 'Austone', 'Bandag', 'Barum', 'BFGoodrich', 'BKT', 'Bridgestone', 'Camso', 'CEAT', 'Chaoyang', 'Cheng Shin (CST)', 'Compasal', 'Continental', 'Cooper', 'Dayton', 'Doublestar', 'Double Coin', 'Dunlop', 'Evergreen', 'Falken', 'Fate', 'Federal', 'Firestone', 'Fulda', 'Galaxy', 'General Tire', 'Giti', 'Gislaved', 'Goodride', 'Goodyear', 'GT Radial', 'Habilead', 'Hankook', 'Hifly', 'JK Tyre', 'Jinyu', 'Kapsen', 'Kelly', 'Kenda', 'Kleber', 'Kumho', 'Lassa', 'Levorin', 'Linglong', 'Marshal', 'Maxxis', 'Michelin', 'Mirage', 'Mitas', 'MRF', 'Nexen', 'Nitto', 'Ovation', 'Petlas', 'Pirelli', 'Prinx', 'Rapid', 'Remix', 'Rinaldi', 'Roadlux', 'Roadstone', 'Roadx', 'Sailun', 'Samson', 'Sava', 'Semperit', 'Starmaxx', 'Sumitomo', 'Superhawk', 'Techking', 'Tianli', 'Titan', 'Toyo', 'Tracmax', 'Transking', 'Trelleborg', 'Triangle', 'Tornel', 'Uniroyal', 'Vipal', 'Vredestein', 'Wanli', 'Westlake', 'Windforce', 'Yokohama', 'Zeetex'];
 const brandsAll=s=>[...new Set([...BRANDS,...s.tires.map(t=>t.brand).filter(Boolean)].map(b=>String(b).toUpperCase()))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
@@ -671,7 +671,7 @@ function VehGrid({s,al,setM,eqm}){
 
 function Dashboard({s,go,setM}){
  const c=k=>s.tires.filter(t=>t.status===k).length,al=alertsOf(s),tot=s.tires.length||1;
- const CC=['var(--ok)','var(--mute)','var(--warn)','var(--bad)',al.length?'var(--accent)':'var(--mute)'];
+ const CC=['var(--ok)','var(--info)','var(--info)','var(--info)',al.length?'var(--accent)':'var(--mute)'];
  const est=s.tires.filter(t=>t.status==='estoque'),bySize=grp(est,t=>t.size,()=>1),estVal=est.reduce((a,t)=>a+(t.price||0),0);
  const cards=[['Em uso',c('uso'),'instalados em veículos e equipamentos'],['Em estoque',c('estoque'),brl(estVal)+' em valor'],['Em recapagem',c('recapagem'),'fora de operação'],['Sucateados',c('sucata'),brl(s.tires.filter(t=>t.status==='sucata').reduce((a,t)=>a+t.price,0))+' em perda'],['Alertas de troca',al.length,al.filter(a=>a.lv==='bad').length+' críticos']];
  const svcs=s.services||[],tireTot=s.tires.reduce((a,t)=>a+(t.price||0),0),svcTot=svcs.reduce((a,x)=>a+(x.value||0),0),fuels=s.fuel||[],fuelTot=fuels.reduce((a,x)=>a+(x.value||0),0),fuelL=fuels.reduce((a,x)=>a+(x.liters||0),0);
@@ -827,11 +827,11 @@ function Tires({s,mut,setM}){
  useEffect(()=>{let ok=true;try{if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{if(ok)setDl(d||false)},()=>{if(ok)setDl(false)});else setDl(false)}catch(e){setDl(false)}return()=>{ok=false}},[]);
  const al=alertsOf(s);
  const sit=t=>{const a=al.filter(x=>x.t.id===t.id);const lv=a.some(x=>x.lv==='bad')?'bad':a.length?'warn':'ok';const why=a.map(x=>x.m).join(' | ');
-  if(t.status==='sucata')return{k:'desc',l:'Descartado',c:'var(--mute)',why:'Pneu sucateado'};
-  if(t.status==='recapagem')return{k:'rec',l:'Em recapagem',c:'var(--mute)',why:a.length?why:'Aguardando retorno da recapagem'};
+  if(t.status==='sucata')return{k:'desc',l:'Descartado',c:'var(--info)',why:'Pneu sucateado'};
+  if(t.status==='recapagem')return{k:'rec',l:'Em recapagem',c:'var(--info)',why:a.length?why:'Aguardando retorno da recapagem'};
   if(lv==='bad')return{k:'bad',l:'Crítico',c:'var(--bad)',why};
   if(lv==='warn')return{k:'warn',l:'Atenção',c:'var(--warn)',why};
-  return{k:'ok',l:t.status==='uso'?'Normal':'Disponível',c:'var(--ok)',why:t.status==='uso'?'Sem alertas':'Em estoque, sem alertas'}};
+  return{k:'ok',l:t.status==='uso'?'Normal':'Disponível',c:t.status==='uso'?'var(--ok)':'var(--info)',why:t.status==='uso'?'Sem alertas':'Em estoque, sem alertas'}};
  const yrNow=new Date().getFullYear();
  const rows=[...s.tires].sort(byId).filter(t=>(!fl||t.status===fl)&&(!cf||t.cond===cf)&&(!mf||t.size===mf)&&(!sf||sit(t).k===sf)&&(t.id+t.brand+t.model+t.size+(t.plate||'')).toLowerCase().includes(q.toLowerCase()));
  const km=t=>(t.kmRodado||0)+(t.status==='uso'?Math.max(0,vkm(s,t.plate)-t.kmIn):0);
