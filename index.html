@@ -365,6 +365,9 @@ function AbastForm({s,mut,close,init,plate}){
  const cur=(s.vehicles.find(v=>v.plate===f.plate)||{}).km;
  const tank=capAt(s.vehicles.find(v=>v.plate===f.plate),f.date);
  const over=tank>0&&+f.liters>tank;
+ const dayO=(s.fuel||[]).filter(x=>x.plate===f.plate&&x.date===f.date&&(!edit||x.id!==init.id));
+ const eqF=((s.vehicles.find(v=>v.plate===f.plate))||{}).kind==='equipamento';
+ const dayC=(()=>{if(!dayO.length||!(tank>0)||!(+f.liters>0)||f.km==='')return null;const stt=fuelStatsL(fuelOf(s,f.plate).filter(x=>!edit||x.id!==init.id)),rt=stt.kmL>0?1/stt.kmL:null;const c=dayCalc(rt,tank,[...dayO,{km:+f.km,liters:+f.liters}]);return{...c,rt,n:dayO.length+1}})();
  const mp=priceAt(s.fuelPrices||{},f.date||''),mpk=priceKey(s.fuelPrices||{},f.date||'');
  const pu=f.price!==''?+f.price:mp;
  const total=pu>0&&f.liters!==''&&+f.liters>0?Math.round(+f.liters*pu*100)/100:0;
@@ -385,6 +388,7 @@ function AbastForm({s,mut,close,init,plate}){
   <${Fld} l="Litros abastecidos"><${Inp} type="number" step="0.01" v=${f.liters} on=${u('liters')} ph="0,00"/><//>
   <${Fld} l=${mp>0?'Preço por litro (R$) · vazio = preço da data':'Preço por litro (R$)'}><${Inp} type="number" step="0.001" v=${f.price} on=${u('price')} ph=${mp>0?'Data: '+mp.toFixed(3).replace('.',','):'0,000'}/><//>
   <${Fld} l="Valor total (R$) · calculado"><input class=${IN} readOnly tabIndex="-1" aria-live="polite" value=${pu>0&&total>0?brl(total):'—'}/><//>
+  ${dayC&&html`<p class=${'col-span-2 -mt-1 text-sm '+(dayC.over?'text-bad':'text-mute')} role=${dayC.over?'alert':'status'}>${dayC.over?'Atenção: ':''}${dayC.n} abastecimentos neste dia somam ${f2(dayC.tot)} L. Limite do dia: ${f2(dayC.allowed)} L (tanque de ${N(tank)} L${dayC.extra>0?' + '+f2(dayC.extra)+' L consumidos em '+f1(dayC.d)+(eqF?' h':' km')+' trabalhados, pela média':''}).${dayC.over?' Confira os litros e o '+(eqF?'horímetro':'km')+'.':''}</p>`}
   ${(tank>0||over)&&html`<p class="col-span-2 -mt-1 text-sm ${over?'text-bad':'text-mute'}" role=${over?'alert':'status'}>${over?'Atenção: '+f2(+f.liters)+' L é mais que a capacidade do tanque ('+N(tank)+' L). Confira os litros ou a capacidade no cadastro do veículo.':'Capacidade do tanque: '+N(tank)+' L.'}</p>`}
   <div class="col-span-2"><${Fld} l="Tanque cheio?"><${Sel} v=${f.full} on=${u('full')} opts=${[['1','Sim, completei o tanque'],['0','Não, abastecimento parcial']]}/><//></div>
   <div class="col-span-2"><${Fld} l="Observação (opcional)"><${Inp} v=${f.note} on=${u('note')} ph="Posto, combustível..."/><//></div>
@@ -1337,9 +1341,10 @@ const evAll=s=>[...(s.history||[]).filter(x=>x.cost>0),...tireBuys(s)];
 const tankHist=v=>v&&v.tanks&&v.tanks.length?[...v.tanks].sort((a,b)=>(a.from||'').localeCompare(b.from||'')):(v&&v.tank>0?[{from:'',cap:v.tank}]:[]);
 const capAt=(v,d)=>{let c=0;const dd=d||'9999-12-31';for(const e of tankHist(v)){if((e.from||'')<=dd)c=e.cap}return c};
 const fuelOver=(s,pl)=>{const vm={};(s.vehicles||[]).forEach(v=>{vm[v.plate]=v});const out=[];(s.fuel||[]).forEach(x=>{if(pl&&x.plate!==pl)return;const v=vm[x.plate],c=v?capAt(v,x.date):0;if(c>0&&x.liters>c+0.0001)out.push({x,v,cap:c,exc:x.liters-c})});return out.sort((a,b)=>b.x.date.localeCompare(a.x.date)||a.x.plate.localeCompare(b.x.plate))};
+const dayCalc=(rate,cap,list)=>{const tot=list.reduce((a,x)=>a+(+x.liters||0),0),ks=list.map(x=>+x.km),d=Math.max(...ks)-Math.min(...ks),extra=rate>0?d*rate:0;return{tot,d,extra,allowed:cap+extra,over:cap>0&&tot>cap+extra+0.0001}};
 const fuelIssues=s=>{const out=[],vm={},td=today(),by={};(s.vehicles||[]).forEach(v=>{vm[v.plate]=v});(s.fuel||[]).forEach(x=>{(by[x.plate]=by[x.plate]||[]).push(x)});
  const add=(sev,tipo,x,det)=>out.push({sev,tipo,x,det,key:tipo+'|'+x.id});
- Object.keys(by).forEach(pl=>{const v=vm[pl],eq=v&&v.kind==='equipamento',L=by[pl].slice().sort((a,b)=>a.date.localeCompare(b.date)||a.km-b.km||(a.id||0)-(b.id||0));
+ Object.keys(by).forEach(pl=>{const v=vm[pl],eq=v&&v.kind==='equipamento',L=by[pl].slice().sort((a,b)=>a.date.localeCompare(b.date)||a.km-b.km||(a.id||0)-(b.id||0));const stt=fuelStatsL(L),rate=stt.kmL>0?1/stt.kmL:null;
   if(!v)L.forEach(x=>add('bad','Veículo não cadastrado',x,'A placa '+pl+' não existe no cadastro da frota.'));
   L.forEach((x,i)=>{const q=L[i-1],u=eq?' h':' km',cap=v?capAt(v,x.date):0;
    if(!(x.liters>0))add('bad','Litros inválidos',x,'Litros zerados ou negativos.');
@@ -1353,12 +1358,13 @@ const fuelIssues=s=>{const out=[],vm={},td=today(),by={};(s.vehicles||[]).forEac
    if(q){
     if(x.km<q.km)add('bad','Km menor que o abastecimento anterior',x,'Km '+N(x.km)+' em '+fmtD(x.date)+' e '+N(q.km)+' em '+fmtD(q.date)+' (lançamento anterior #'+q.id+').');
     else if(x.date===q.date&&x.km===q.km&&Math.abs(x.liters-q.liters)<0.005)add('bad','Lançamento repetido',x,'Mesma data, km e litros do lançamento #'+q.id+'. Provável duplicidade.');
-    else if(x.date===q.date&&x.km===q.km)add('bad','Mesmo km no mesmo dia',x,'Km '+N(x.km)+' igual ao do lançamento #'+q.id+' ('+f2(q.liters)+' L e '+f2(x.liters)+' L). Confira o km ou se é o mesmo abastecimento.');
     else{
-     if(!eq&&x.km-q.km<=15&&x.liters>=50)add('warn','Km quase parado com muito combustível',x,'Rodou só '+f2(x.km-q.km)+' km desde '+fmtD(q.date)+' (#'+q.id+') e abasteceu '+f2(x.liters)+' L. Km pode estar errado.');
-     if(!eq&&x.km-q.km>3000)add('warn','Salto grande de km',x,'Rodou '+N(x.km-q.km)+' km desde '+fmtD(q.date)+' (#'+q.id+'). Confira o km.');
-     if(x.date===q.date)add('warn','Dois abastecimentos no mesmo dia',x,'Também há o lançamento #'+q.id+' nesta data ('+f2(q.liters)+' L, km '+N(q.km)+').')}}
-  })});
+     if(!eq&&x.date!==q.date&&x.km-q.km<=15&&x.liters>=50)add('warn','Km quase parado com muito combustível',x,'Rodou só '+f2(x.km-q.km)+' km desde '+fmtD(q.date)+' (#'+q.id+') e abasteceu '+f2(x.liters)+' L. Km pode estar errado.');
+     if(!eq&&x.km-q.km>3000)add('warn','Salto grande de km',x,'Rodou '+N(x.km-q.km)+' km desde '+fmtD(q.date)+' (#'+q.id+'). Confira o km.');}}
+  });
+  const g={};L.forEach(x=>{(g[x.date]=g[x.date]||[]).push(x)});
+  Object.keys(g).forEach(d=>{const a=g[d];if(a.length<2)return;const cap=v?capAt(v,d):0;if(!(cap>0))return;const c=dayCalc(rate,cap,a);
+   if(c.over)add('bad','Dia com abastecimentos acima do que o tanque comporta',a[a.length-1],a.length+' abastecimentos em '+fmtD(d)+' somam '+f2(c.tot)+' L. O tanque comporta '+N(cap)+' L e, com '+f1(c.d)+(eq?' h':' km')+' no dia'+(rate>0?' (média de '+f2(rate)+' L'+(eq?'/h':'/km')+')':'')+', o limite do dia é '+f2(c.allowed)+' L (excesso de '+f2(c.tot-c.allowed)+' L).')})});
  return out.sort((a,b)=>(a.sev===b.sev?0:a.sev==='bad'?-1:1)||a.tipo.localeCompare(b.tipo,'pt-BR')||b.x.date.localeCompare(a.x.date))};
 const DOCT=['CIV','CIPP'];
 const DOCN={CIV:'CIV · Certificado de Inspeção Veicular',CIPP:'CIPP · Certificado de Inspeção para o Transporte de Produtos Perigosos'};
