@@ -1492,8 +1492,13 @@ function CcForm({s,mut,close,init,onDone}){
 
 function TransfForm({s,mut,close,plates,to,onDone}){
  const cs=ccAll(s);
- const [f,u,setF]=useF({sel:plates||[],to:to!=null?to:(cs[0]?cs[0].id:''),date:today(),start:false,note:''});const [err,setE]=useState('');
+ const [f,u,setF]=useF({sel:plates||[],to:to!=null?to:(cs[0]?cs[0].id:''),date:today(),start:false,note:''});const [err,setE]=useState('');const [q,setQ]=useState('');
  const tg=p=>setF(x=>({...x,sel:x.sel.includes(p)?x.sel.filter(y=>y!==p):[...x.sel,p]}));
+ const nkq=x=>String(x||'').toUpperCase().replace(/[^A-Z0-9]/g,''),kq=nkq(q);
+ const hit=v=>{const pk=nkq(v.plate);return v.kind==='veiculo'||!v.kind?(kq.length>=4&&pk.endsWith(kq)):pk===kq};
+ const found=kq?s.vehicles.filter(hit):[];
+ const shown=kq?s.vehicles.filter(v=>hit(v)||f.sel.includes(v.plate)):s.vehicles;
+ const onEnter=e=>{if(e.key!=='Enter')return;e.preventDefault();if(found.length===1){if(!f.sel.includes(found[0].plate))tg(found[0].plate);setQ('')}};
  const virgin=f.sel.length>0&&f.sel.every(p=>!allocOf(s,p).length),fromStart=f.start&&virgin;
  const dt0=fromStart?'':f.date;
  const imp=(()=>{let n=0,v=0,pl=0;f.sel.forEach(p=>{if(!dt0&&!fromStart)return;if(ccAt(s,p,dt0)===f.to)return;const nx=allocOf(s,p).find(a=>a.date>dt0),end=nx?nx.date:'9999-12-31';const inr=d=>d>=dt0&&d<end&&ccAt(s,p,d)!==f.to;
@@ -1509,7 +1514,10 @@ function TransfForm({s,mut,close,plates,to,onDone}){
   mut(n=>{n.alloc=n.alloc||[];let id=Math.max(0,...n.alloc.map(a=>a.id))+1;moves.forEach(p=>{n.alloc.push({id:id++,plate:p,cc:f.to,date:dt,note:f.note.trim()})})});
   onDone&&onDone(f.to);close()};
  return html`<div class="grid gap-3">
-  <div><div class="text-sm text-mute">Veículos e equipamentos</div><div class="mt-1 max-h-52 overflow-auto rounded-md border border-line bg-bg p-2">${s.vehicles.length?s.vehicles.map(v=>html`<label key=${v.plate} class="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-panel"><input type="checkbox" checked=${f.sel.includes(v.plate)} onChange=${()=>tg(v.plate)}/><b>${v.plate}</b><span class="text-mute">${v.model}${v.kind==='equipamento'?' · equip.':''} · hoje em ${ccNm(s,ccNow(s,v.plate))}</span></label>`):html`<p class="p-2 text-sm text-mute">Nenhum cadastro na Frota.</p>`}</div></div>
+  <div><div class="text-sm text-mute">Veículos e equipamentos</div>
+   <input class=${IN+' mt-1'} value=${q} onInput=${e=>setQ(e.target.value)} onKeyDown=${onEnter} placeholder="Caminhão: 4 últimos dígitos da placa. Equipamento: identificação completa" aria-label="Buscar veículo ou equipamento" autocomplete="off"/>
+   <p class="mt-1 text-xs text-mute" role="status">${!kq?'Digite para buscar, ou marque na lista abaixo. Caminhões: os 4 últimos dígitos da placa. Equipamentos: a identificação completa (ex.: MN-03).':found.length===0?'Nada encontrado. Caminhões: digite 4 ou mais dos últimos dígitos da placa. Equipamentos: a identificação completa.':found.length===1?'1 encontrado. Marque abaixo ou aperte Enter para marcar.':found.length+' encontrados com esses dígitos. Marque o correto abaixo.'}</p>
+   <div class="mt-1 max-h-52 overflow-auto rounded-md border border-line bg-bg p-2">${shown.length?shown.map(v=>html`<label key=${v.plate} class="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-panel"><input type="checkbox" checked=${f.sel.includes(v.plate)} onChange=${()=>tg(v.plate)}/><b>${v.plate}</b><span class="text-mute">${v.model}${v.kind==='equipamento'?' · equip.':''} · hoje em ${ccNm(s,ccNow(s,v.plate))}</span></label>`):html`<p class="p-2 text-sm text-mute">${kq?'Nenhum resultado.':'Nenhum cadastro na Frota.'}</p>`}</div></div>
   <${Fld} l="Transferir para"><${Sel} v=${f.to} on=${u('to')} opts=${[...cs.map(c=>[c.id,c.name+(c.code?' · '+c.code:'')]),['','Sem centro de custo']]}/><//>
   ${virgin&&f.start?null:html`<${Fld} l="A partir de qual data?"><${Inp} type="date" v=${f.date} on=${u('date')}/><//>`}
   ${virgin&&html`<label class="flex items-start gap-2 text-sm"><input type="checkbox" class="mt-1" checked=${f.start} onChange=${e=>setF(x=>({...x,start:e.target.checked}))}/><span>Vale desde o início. Os lançamentos antigos (abastecimentos, serviços e custos de pneus) passam a contar nesse centro de custo.</span></label>`}
