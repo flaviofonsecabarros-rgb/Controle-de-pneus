@@ -848,7 +848,7 @@ function Tires({s,mut,setM}){
   <div class="w-40"><${Sel} v=${cf} on=${e=>setCf(e.target.value)} opts=${[['','Todos os tipos'],...Object.keys(CONDL).map(k=>[k,CONDL[k]])]}/></div>
   <div class="w-44"><${Sel} v=${mf} on=${e=>setMf(e.target.value)} opts=${[['','Todas as medidas'],...[...new Set(s.tires.map(t=>t.size))].sort().map(z=>[z,z])]}/></div>
   <div class="w-44"><${Sel} v=${sf} on=${e=>setSf(e.target.value)} opts=${[['','Todas as situações'],['ok','Normal / Disponível'],['warn','Atenção'],['bad','Crítico'],['rec','Em recapagem'],['desc','Descartado']]}/></div>
-  <div class="sm:ml-auto flex flex-wrap gap-2">${dl&&html`<${Btn} on=${async()=>{if(busy)return;setBusy(true);setMsg('');try{const f=await exportTiresXlsx(s,rows,sit,km);await dl.save(f);setMsg('Excel salvo.')}catch(e){setMsg(e&&e.code==='declined'?'Download cancelado.':'Não foi possível gerar o Excel agora. Tente de novo.')}setBusy(false)}}>${busy?'Gerando…':'Exportar Excel (.xlsx)'}<//>`}<${Btn} on=${()=>setM({k:'pdfinst'})}>Instalar pneus via PDF<//><${Btn} on=${()=>setM({k:'importxml'})}>Importar Excel (.xlsx)<//><${Btn} p=${1} on=${()=>setM({k:'tire'})}>Cadastrar pneu<//></div></div>
+  <div class="sm:ml-auto flex flex-wrap gap-2">${dl&&html`<${Btn} on=${async()=>{if(busy)return;setBusy(true);setMsg('');try{const f=await exportTiresXlsx(s,rows,sit,km);await dl.save(f);setMsg('Excel salvo.')}catch(e){setMsg(e&&e.code==='declined'?'Download cancelado.':'Não foi possível gerar o Excel agora. Tente de novo.')}setBusy(false)}}>${busy?'Gerando…':'Exportar Excel (.xlsx)'}<//>`}<${Btn} on=${()=>setM({k:'pdftire'})}>Cadastrar pneus via PDF<//><${Btn} on=${()=>setM({k:'importxml'})}>Importar Excel (.xlsx)<//><${Btn} p=${1} on=${()=>setM({k:'tire'})}>Cadastrar pneu<//></div></div>
  ${msg&&html`<p class="-mt-2 mb-3 text-sm text-mute" role="status">${msg}</p>`}
  <div class="overflow-x-auto rounded-lg border border-line bg-panel"><table class="tbl w-full text-sm whitespace-nowrap"><thead><tr class="text-left text-mute">${['Fogo','Marca','Modelo','Medida','Tipo','Recapagens','DOT','Idade','Sulco','Status','Situação','Veículo','Posição','Km na instalação','Km rodado','Vida útil (km)','Km restante','Compra','Custo por km','Serviços','Movimentações','Última movimentação',''].map(h=>html`<th key=${h} class="font-medium px-3 py-2">${h}</th>`)}</tr></thead><tbody>
   ${rows.map(t=>{const S=sit(t);const dy=dotYear(t.dot);const idade=dy?yrNow-dy:null;const u=km(t);const tImp=tireImp(s,t);const hv=sortH(s.history.filter(x=>x.tireId===t.id||x.tireOut===t.id));const lm=hv[0];const sv=(s.services||[]).filter(x=>x.tireId===t.id);const svT=sv.reduce((a,x)=>a+(x.value||0),0);return html`<tr key=${t.id} class="border-t border-line"><td class="px-3 py-2 font-semibold"><span class="inline-flex items-center gap-2"><span style=${{color:t.status==='sucata'?'var(--bad)':t.tread!=null&&t.tread<=1.6?'var(--bad)':t.tread!=null&&t.tread<=3?'var(--warn)':t.status==='uso'?'var(--ok)':'var(--mute)'}}><${TireIcon} s=${18}/></span>${t.id}</span></td><td class="px-3 py-2">${t.brand}</td><td class="px-3 py-2">${t.model}</td><td class="px-3 py-2">${t.size}</td><td class="px-3 py-2">${CONDL[t.cond]||'—'}</td><td class="px-3 py-2 tabular-nums">${t.recaps||0}</td><td class="px-3 py-2">${t.dot}</td><td class="px-3 py-2 tabular-nums" style=${{color:idade!=null&&idade>=5?'var(--warn)':''}}>${idade==null?'—':idade+(idade===1?' ano':' anos')}</td><td class="px-3 py-2"><${Tread} mm=${t.tread}/></td><td class="px-3 py-2"><${Badge} st=${t.status}/></td><td class="px-3 py-2" title=${S.why}><span class="inline-flex items-center gap-1.5 font-medium"><span aria-hidden="true" style=${{width:'9px',height:'9px',borderRadius:'50%',background:S.c,display:'inline-block'}}></span>${S.l}</span>${S.k!=='ok'&&S.k!=='desc'&&S.why&&html`<div class="max-w-[220px] truncate text-xs text-mute">${S.why}</div>`}</td><td class="px-3 py-2">${t.plate||'—'}</td><td class="px-3 py-2">${t.pos||'—'}</td><td class="px-3 py-2 tabular-nums">${t.status==='uso'&&t.kmIn!=null&&!tImp?N(t.kmIn):'—'}</td><td class="px-3 py-2 tabular-nums">${tImp?fmtDias(tireDays(s,t)):N(u)}</td><td class="px-3 py-2 tabular-nums">${t.kmVida>0?N(t.kmVida):'—'}${t.kmVida>0&&html`<div class="mt-1 h-1.5 w-16 overflow-hidden rounded-sm bg-line"><div style=${{width:Math.min(100,u/t.kmVida*100)+'%',height:'100%',background:u>=t.kmVida?'var(--bad)':u>=t.kmVida*0.9?'var(--warn)':'var(--ok)'}}></div></div>`}</td><td class="px-3 py-2 tabular-nums" style=${{color:t.kmVida>0&&u>=t.kmVida?'var(--bad)':''}}>${t.kmVida>0?(u>=t.kmVida?'Vencido':N(t.kmVida-u)):'—'}</td><td class="px-3 py-2 tabular-nums">${brl(t.price)}</td><td class="px-3 py-2 tabular-nums">${u>0?'R$ '+(t.price/u).toLocaleString('pt-BR',{minimumFractionDigits:3,maximumFractionDigits:3}):'—'}</td><td class="px-3 py-2 tabular-nums">${sv.length?sv.length+' · '+brl(svT):'—'}</td><td class="px-3 py-2 tabular-nums">${hv.length}</td><td class="px-3 py-2">${lm?fmtD(lm.date)+' · '+lm.type:'—'}</td>
@@ -885,6 +885,78 @@ function Fleet({s,setM}){
   ${t?html`<div class="mt-1 text-sm">${t.id} · ${t.brand} ${t.model}</div><div class="mt-2"><${Tread} mm=${t.tread}/></div>${v.kind==='implemento'?html`<div class="mt-1 text-xs text-mute">${instDate(s,t)?'Instalado em '+fmtD(instDate(s,t))+' · ':''}<b>${fmtDias(tireDays(s,t))}</b> em uso${dotAge(t.dot)!=null?' · pneu com '+fmtIdade(dotAge(t.dot))+' de fabricação (DOT '+t.dot+')':''}</div>`:html`<div class="mt-1 text-xs text-mute">Instalado com ${mv(s,v.plate,t.kmIn)} · rodou ${mv(s,v.plate,Math.max(0,v.km-t.kmIn))}${t.kmVida>0?' · total '+N(kmTire(s,t))+' de '+mv(s,v.plate,t.kmVida):''}</div>`}
    <div class="mt-3 flex flex-wrap gap-2"><${Btn} sm=${1} on=${()=>setM({k:'swap',tire:t.id})}>Trocar<//><${Btn} sm=${1} on=${()=>setM({k:'rotate',tire:t.id})}>Rodízio<//><${Btn} sm=${1} on=${()=>setM({k:'remove',tire:t.id})}>Retirar<//><${Btn} sm=${1} on=${()=>setM({k:'editinst',tire:t.id})}>Corrigir<//></div>`
   :html`<div class="mt-2 text-sm text-mute">Posição vazia</div><div class="mt-3"><${Btn} sm=${1} on=${()=>setM({k:'install',plate:v.plate,pos:p})}>Instalar pneu<//></div>`}</div>`})}</div>`}
+
+function parsePdfTires(lines,s){
+ const rows=[];let id=1;
+ const KW=['FOGO','MARCA','MODELO','MEDIDA','DOT','VALOR','SULCO','TIPO','STATUS'];
+ const brands=brandsAll(s).map(b=>({b,k:pnz(b)})).filter(x=>x.k.length>=3).sort((a,b)=>b.k.length-a.k.length);
+ const sizesN=sizesAll(s).map(z=>({z,k:z.toLowerCase().replace(/\s+/g,'')}));
+ const RS=/\b(\d{3}\/\d{2}\s*[R-]\s*\d{2}(?:[.,]\d)?|\d{2}[.,]\d\s*[R-]\s*\d{2}(?:[.,]\d)?|\d{1,2}[.,]\d{2}\s*[R-]\s*\d{2}(?:[.,]\d)?|\d{2,4}\s*R\s*\d{2}(?:[.,]\d)?)(?![\d])/i;
+ lines.forEach(raw=>{
+  let L=String(raw).replace(/\s+/g,' ').trim();if(!L)return;
+  const U=L.toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  if(KW.filter(k=>U.includes(k)).length>=3&&!/\d{3}/.test(U))return;
+  let rest=' '+L+' ';
+  const take=(re,g)=>{const m=rest.match(re);if(!m)return '';rest=rest.replace(m[0],' ');return m[g==null?1:g]};
+  let size=take(RS);
+  if(size){size=size.toUpperCase().replace(',','.').replace(/\s+/g,'');const k=size.toLowerCase();const hit=sizesN.find(x=>x.k===k||x.k.replace('r','')===k.replace('r','').replace('-',''));size=hit?hit.z:size.replace(/^(\d{3}\/\d{2})-?R?/,'$1 R').replace(/R-/,'R')}
+  take(/\b\d{2}[\/.-]\d{2}[\/.-]\d{4}\b/);take(/\b\d{4}-\d{2}-\d{2}\b/);
+  let price=take(/R\$\s*(\d[\d.]*,\d{2})/i);if(!price)price=take(/\b(\d[\d.]*,\d{2})\b/);if(price){const n=pnum(price);price=isNaN(n)?'':String(n)}
+  let tread=take(/SULCO\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*(?:MM)?/i);if(tread)tread=tread.replace(',','.');
+  let dot=take(/\bDOT\s*[:=]?\s*(\d{4})\b/i);
+  let fogo=take(/\b(?:N[ºº°O]?\s*)?FOGO\s*[:=]?\s*([A-Z0-9][A-Z0-9-]*)/i);
+  if(!fogo)fogo=take(/(?:^|\s)([A-Z]{1,4}[-.]?\d{2,6})(?=\s|$)/i);
+  if(!dot){const ms=[...rest.matchAll(/(?:^|\s)(\d{4})(?=\s|$)/g)].filter(m=>{const wk=+m[1].slice(0,2),yr=+m[1].slice(2);return wk>=1&&wk<=53&&yr>=15&&yr<=new Date().getFullYear()%100+1});const m=ms[ms.length-1];if(m){dot=m[1];rest=rest.replace(m[0],' ')}}
+  if(!fogo){const m=rest.match(/(?:^|\s)(\d{3,6})(?=\s|$)/);if(m){fogo=m[1];rest=rest.replace(m[0],' ')}}
+  let brand='';const RU=pnz(rest);const bh=brands.find(x=>pnz(' '+rest+' ').includes(x.k)&&rest.toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'').split(/[^A-Z0-9]+/).filter(Boolean).some(w=>pnz(w)===x.k||x.k.startsWith(pnz(w))&&pnz(w).length>=4));
+  if(bh){brand=bh.b.toUpperCase();const re=new RegExp('\\b'+bh.b.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i');rest=rest.replace(re,' ')}
+  let cond='novo';if(/\bRECAP\w*/i.test(U))cond='recapado';else if(/\bUSAD\w*/i.test(U))cond='usado';
+  rest=rest.replace(/\b(?:MARCA|MODELO|MEDIDA|DOT|VALOR|SULCO|TIPO|STATUS|FOGO)\s*:/gi,' ').replace(/\b(RECAP\w*|USAD\w*|NOVOS?|ESTOQUE|MM|R\$)\b/gi,' ').replace(/[|;]+/g,' ').replace(/\s+/g,' ').trim().toUpperCase();
+  if(!size&&!(fogo&&brand))return;
+  rows.push({id:id++,on:true,fogo:(fogo||'').toUpperCase(),brand,model:rest,size,dot,tread,price,cond,src:L})});
+ return rows}
+function PdfCadastro({s,mut,close}){
+ const [rows,setRows]=useState(null);const [lines,setLines]=useState([]);const [name,setName]=useState('');const [busy,setBusy]=useState(false);const [err,setE]=useState('');const [raw,setRaw]=useState(false);const [done,setDone]=useState(0);
+ const pick=e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;setE('');setBusy(true);
+  const r=new FileReader();r.onerror=()=>{setBusy(false);setE('Não foi possível ler o arquivo.')};
+  r.onload=async()=>{try{const L=await pdfLines(r.result);setName(f.name);setLines(L);if(!L.length){setRows(null);setE('Não encontrei texto neste PDF. Se ele for uma foto ou um documento escaneado, não consigo ler. Use um PDF gerado por computador.')}else setRows(parsePdfTires(L,s))}catch(x){setE('Não foi possível ler este PDF agora. Confira se o arquivo não está protegido por senha e se há internet.')}setBusy(false)};
+  r.readAsArrayBuffer(f)};
+ const up=(id,k,v)=>setRows(rs=>rs.map(r=>r.id===id?{...r,[k]:v}:r));
+ const on=rows?rows.filter(r=>r.on):[];
+ const chk=on.length?tireCheck(on.map(r=>({id:r.fogo,brand:r.brand,model:r.model,size:r.size,dot:r.dot,tread:r.tread,status:'estoque',cond:r.cond,kmVida:'',recaps:'0',price:r.price})),s):[];
+ const res=new Map(on.map((r,i)=>[r.id,chk[i]]));
+ const ok=chk.filter(x=>x.d),bad=chk.filter(x=>!x.d).length;
+ const add=()=>setRows(rs=>[...(rs||[]),{id:Math.max(0,...(rs||[]).map(r=>r.id))+1,on:true,fogo:'',brand:'',model:'',size:'',dot:'',tread:'',price:'',cond:'novo',src:'(linha adicionada por você)'}]);
+ const apply=()=>{if(!ok.length||bad)return;const list=ok.map(i=>i.d);
+  mut(n=>{const sk=x=>x.toLowerCase().replace(/\s+/g,'');list.forEach(d=>{if(n.tires.some(x=>x.id.toLowerCase()===d.id.toLowerCase()))return;const bn=brandsAll(n).find(b=>b.toLowerCase()===d.brand.toLowerCase())||d.brand;const sn=sizesAll(n).find(z=>sk(z)===sk(d.size))||d.size;n.tires.push({...d,brand:bn,size:sn,plate:null,pos:null,kmIn:null,kmRodado:0})});n.tires.sort(byId)});
+  setDone(list.length);setRows(null)};
+ if(done)return html`<p class="text-sm">${done} ${done===1?'pneu cadastrado':'pneus cadastrados'} em estoque. Para colocá-los em um veículo, use Instalar pneu na aba Frota.</p><div class="mt-5 flex justify-end"><${Btn} p=${1} on=${close}>Fechar<//></div>`;
+ if(!rows)return html`<div class="grid gap-3"><p class="text-sm">Envie um PDF com a relação de pneus (número de fogo, marca, modelo, medida, DOT e valor de compra). O sistema lê o texto e <b>mostra tudo para você conferir e corrigir antes de gravar</b>. Nada é cadastrado sem a sua aprovação, e todos entram como <b>Estoque</b>.</p>
+  <label class=${'inline-flex w-fit cursor-pointer items-center rounded-md bg-accent px-4 py-2 font-medium text-onaccent '+(busy?'opacity-60':'')}>${busy?'Lendo o PDF…':'Escolher arquivo PDF'}<input type="file" accept=".pdf,application/pdf" class="sr-only" disabled=${busy} onChange=${pick}/></label>
+  ${err&&html`<p class="text-sm text-bad" role="alert">${err}</p>`}
+  <p class="text-xs text-mute">Cada pneu deve estar em uma linha do PDF. Se alguma informação não for reconhecida, você completa na tabela de conferência. O DOT precisa ter 4 dígitos (semana e ano) e o valor de compra é obrigatório.</p></div>
+  <div class="mt-5 flex justify-end"><${Btn} on=${close}>Cancelar<//></div>`;
+ return html`<div class="grid gap-3">
+  <p class="text-sm"><b>${name}</b>: encontrei ${rows.length} ${rows.length===1?'linha':'linhas'} possível${rows.length===1?'':'is'} de pneu. Confira cada uma, corrija o que precisar e só então cadastre. Desmarque as que não devem entrar.</p>
+  ${rows.length===0&&html`<p class="rounded-md border border-warn p-3 text-sm">Não reconheci nenhum pneu. Use "Adicionar linha" para digitar manualmente ou abra "Texto lido do PDF" para ver o que o sistema enxergou.</p>`}
+  <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left text-mute">${['','Fogo','Marca','Modelo','Medida','DOT','Valor (R$)','Sulco','Tipo','Situação',''].map((c,i)=>html`<th key=${i} class="px-2 py-1 font-medium whitespace-nowrap">${c}</th>`)}</tr></thead><tbody>
+  ${rows.map(r=>{const q=res.get(r.id);return html`<${Fragment} key=${r.id}><tr class=${'border-t border-line align-top '+(r.on?'':'opacity-50')}>
+   <td class="px-2 py-2"><input type="checkbox" checked=${r.on} onChange=${e=>up(r.id,'on',e.target.checked)} aria-label="Incluir esta linha"/></td>
+   <td class="px-2 py-1 w-28"><${Inp} v=${r.fogo} on=${e=>up(r.id,'fogo',e.target.value)}/></td>
+   <td class="px-2 py-1 w-32"><${Inp} v=${r.brand} on=${e=>up(r.id,'brand',e.target.value)}/></td>
+   <td class="px-2 py-1 min-w-[9rem]"><${Inp} v=${r.model} on=${e=>up(r.id,'model',e.target.value)}/></td>
+   <td class="px-2 py-1 w-36"><${Inp} v=${r.size} on=${e=>up(r.id,'size',e.target.value)}/></td>
+   <td class="px-2 py-1 w-20"><${Inp} v=${r.dot} on=${e=>up(r.id,'dot',e.target.value)}/></td>
+   <td class="px-2 py-1 w-28"><${Inp} type="number" step="0.01" v=${r.price} on=${e=>up(r.id,'price',e.target.value)}/></td>
+   <td class="px-2 py-1 w-20"><${Inp} type="number" step="0.1" v=${r.tread} on=${e=>up(r.id,'tread',e.target.value)}/></td>
+   <td class="px-2 py-1 w-28"><${Sel} v=${r.cond} on=${e=>up(r.id,'cond',e.target.value)} opts=${Object.keys(CONDL).map(k=>[k,CONDL[k]])}/></td>
+   <td class="px-2 py-2 text-xs min-w-[9rem]">${!r.on?html`<span class="text-mute">Fora</span>`:q&&q.errs.length?html`<span class="text-bad">${q.errs.join('; ')}</span>`:html`<span class="text-ok font-medium">Pronto</span>`}</td>
+   <td class="px-2 py-2"><button type="button" class="text-mute underline" onClick=${()=>setRows(rs=>rs.filter(x=>x.id!==r.id))}>Remover</button></td></tr>
+   <tr><td></td><td colSpan="10" class="px-2 pb-2 text-xs text-mute">No PDF: ${r.src}</td></tr><//>`})}</tbody></table></div>
+  <div class="flex flex-wrap items-center gap-2"><${Btn} sm=${1} on=${add}>Adicionar linha<//><button type="button" class="text-sm underline" onClick=${()=>setRaw(x=>!x)}>${raw?'Ocultar':'Ver'} texto lido do PDF</button><button type="button" class="ml-auto text-sm underline" onClick=${()=>{setRows(null);setE('')}}>Escolher outro PDF</button></div>
+  ${raw&&html`<pre class="max-h-48 overflow-auto rounded-md border border-line bg-bg p-2 text-xs whitespace-pre-wrap">${lines.join('\n')}</pre>`}</div>
+  ${on.length>0&&bad>0&&html`<p class="mt-3 text-sm text-bad" role="alert">${bad} ${bad===1?'linha precisa':'linhas precisam'} de correção antes de cadastrar.</p>`}
+  <div class="mt-5 flex justify-end gap-2"><${Btn} on=${close}>Cancelar<//><button type="button" onClick=${apply} disabled=${!ok.length||bad>0} class=${'rounded-md bg-accent px-4 py-2 font-medium text-onaccent '+(!ok.length||bad>0?'opacity-50':'')}>Cadastrar ${ok.length} ${ok.length===1?'pneu':'pneus'}</button></div>`}
 
 function Aplicacao({s,mut,setM,initPlate}){
  const [plate,setP]=useState(initPlate||(s.vehicles[0]?s.vehicles[0].plate:''));
@@ -1884,7 +1956,7 @@ function App({init,sync,remote}={}){
  const al=alertsOf(s).length;
  useEffect(()=>{try{if(desk&&desk.app&&desk.app.dock)desk.app.dock.setBadge(al?String(al):'').catch(()=>{})}catch(e){}},[desk,al]);
  const instalar=()=>{try{desk.install.request().then(r=>{if(r==='installed')setInst('installed')},()=>{})}catch(e){}};
- const titles={doc:m&&m.doc?'Editar documento':'Lançar documento',fuel:m&&m.fuel?'Editar abastecimento':'Registrar abastecimento',svc:m&&m.svc?'Editar serviço':'Registrar serviço',importxml:'Importar pneus do Excel',pdfinst:'Instalar pneus a partir de PDF',tire:m&&m.t?'Editar pneu '+m.t.id:'Cadastrar pneu',vehicle:m&&m.kind==='equipamento'?'Novo equipamento':m&&m.kind==='implemento'?'Novo implemento':'Novo veículo',vedit:'Editar cadastro',transf:'Transferir para centro de custo',install:'Instalar pneu',remove:'Retirar pneu',swap:'Registrar troca',rotate:'Registrar rodízio',past:'Registrar evento anterior',vinfo:'Veículo '+(m&&m.plate||''),editinst:'Corrigir instalação',thist:m&&m.t?'Histórico do pneu '+m.t.id:''};
+ const titles={doc:m&&m.doc?'Editar documento':'Lançar documento',fuel:m&&m.fuel?'Editar abastecimento':'Registrar abastecimento',svc:m&&m.svc?'Editar serviço':'Registrar serviço',importxml:'Importar pneus do Excel',pdftire:'Cadastrar pneus a partir de PDF',pdfinst:'Instalar pneus a partir de PDF',tire:m&&m.t?'Editar pneu '+m.t.id:'Cadastrar pneu',vehicle:m&&m.kind==='equipamento'?'Novo equipamento':m&&m.kind==='implemento'?'Novo implemento':'Novo veículo',vedit:'Editar cadastro',transf:'Transferir para centro de custo',install:'Instalar pneu',remove:'Retirar pneu',swap:'Registrar troca',rotate:'Registrar rodízio',past:'Registrar evento anterior',vinfo:'Veículo '+(m&&m.plate||''),editinst:'Corrigir instalação',thist:m&&m.t?'Histórico do pneu '+m.t.id:''};
  const hoje=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
  return html`<div class="min-h-screen lg:flex font-body">${note&&html`<div class="fixed left-1/2 top-3 z-50 -translate-x-1/2 rounded-md border border-warn bg-panel px-4 py-2 text-sm shadow" role="alert">${note}</div>`}
   <aside class="shrink-0 flex flex-col bg-[#131416] text-[#E6E8EB] lg:w-60 lg:h-screen lg:sticky lg:top-0">
@@ -1915,10 +1987,11 @@ function App({init,sync,remote}={}){
     <footer class="mt-10 text-xs text-mute">${sync?'Dados salvos no Supabase e compartilhados com os usuários autorizados.':'Dados salvos neste navegador.'} ${dl&&html`<button class="underline mr-3" onClick=${exportBk}>Exportar backup</button>`}${adm&&html`<label class="underline cursor-pointer mr-3">Importar backup<input type="file" accept=".json,application/json" class="sr-only" onChange=${pickBk}/></label>`}${bmsg&&html`<span class="mr-3" role="status">${bmsg}</span>`}${bk&&html`<span class="mr-3">Substituir todos os dados atuais por ${bk.name} (${bk.v} veículos, ${bk.t} pneus)? <button class="underline text-bad" onClick=${()=>{setS(migrate(JSON.parse(JSON.stringify(bk.d))));setBk(null);setBmsg('Backup importado.')}}>Sim, substituir</button> <button class="underline" onClick=${()=>setBk(null)}>Cancelar</button></span>`}${!adm?'':conf?html`${sync?'Apagar os dados de TODOS os usuários?':'Apagar todos os pneus, veículos e histórico?'} <button class="underline text-bad" onClick=${()=>{setS(fresh());setConf(false)}}>Sim, apagar tudo</button> <button class="underline" onClick=${()=>setConf(false)}>Cancelar</button>`:html`<button class="underline" onClick=${()=>setConf(true)}>Apagar todos os dados</button>`}</footer>
    </main></div>
   <${BackTop}/>
-  ${m&&html`<${Modal} title=${titles[m.k]} close=${close} wide=${m.k==='vinfo'||m.k==='tire'||m.k==='importxml'||m.k==='pdfinst'}>
+  ${m&&html`<${Modal} title=${titles[m.k]} close=${close} wide=${m.k==='vinfo'||m.k==='tire'||m.k==='importxml'||m.k==='pdfinst'||m.k==='pdftire'}>
    ${m.k==='tire'&&html`<${TireForm} init=${m.t} s=${s} mut=${mut} close=${close}/>`}
    ${m.k==='importxml'&&html`<${ImportXml} s=${s} mut=${mut} close=${close}/>`}
    ${m.k==='pdfinst'&&html`<${PdfInstall} s=${s} mut=${mut} close=${close}/>`}
+   ${m.k==='pdftire'&&html`<${PdfCadastro} s=${s} mut=${mut} close=${close}/>`}
    ${m.k==='fuel'&&html`<${AbastForm} s=${s} mut=${mut} close=${close} init=${m.fuel} plate=${m.plate}/>`}
    ${m.k==='doc'&&html`<${DocForm} s=${s} mut=${mut} close=${close} init=${m.doc} plate=${m.plate} type=${m.type}/>`}
    ${m.k==='svc'&&html`<${ServicoForm} s=${s} mut=${mut} close=${close} init=${m.svc} plate=${m.plate}/>`}
