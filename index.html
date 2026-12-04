@@ -300,7 +300,7 @@ function ServicoForm({s,mut,close,init,plate}){
   <${Fld} l="Valor (R$)"><${Inp} type="number" step="0.01" v=${f.value} on=${u('value')} ph="0,00"/><//>
   ${veh&&!mt(s,f.plate).imp&&html`<${Fld} l=${mt(s,f.plate).eq?"Horímetro do equipamento (opcional)":"Km do veículo (opcional)"}><${Inp} type="number" step="1" v=${f.km} on=${u('km')}/><//>`}
   <${Fld} l="Pneu (opcional)"><${Sel} v=${f.tireId} on=${u('tireId')} opts=${[['','Todos / não especificado'],...onTires.map(t=>[t.id,t.id+' · '+t.pos]),...(f.tireId&&!onTires.some(t=>t.id===f.tireId)?[[f.tireId,f.tireId]]:[])]}/><//>
-  <div class="col-span-2"><${Fld} l="Observação (opcional)"><${Inp} v=${f.note} on=${u('note')} ph="Oficina, detalhes do serviço..."/><//></div>
+  <div class="col-span-2"><${Fld} l="Observação (opcional)"><${Inp} v=${f.note} on=${u('note')} ph="Escolha abaixo ou digite (oficina, detalhes do serviço...)"/><//><${ObsChips} v=${f.note} on=${x=>setF(p=>({...p,note:x}))}/></div>
  </div><p class="mt-2 text-xs text-mute">O serviço fica registrado no veículo e não altera os pneus instalados nem a quilometragem/horímetro.</p>
  ${veh&&f.date&&ccAll(s).length>0&&html`<p class="mt-1 text-sm" role="status"><span class="text-mute">Custo contabilizado automaticamente em: </span><b>${ccNm(s,ccAt(s,veh.plate,f.date))}</b><span class="text-mute"> (obra em que a unidade estava na data do serviço)</span></p>`}
  <${Foot} err=${err} close=${close} ok=${sub} label=${edit?'Salvar serviço':'Registrar serviço'}/>`}
@@ -393,7 +393,7 @@ function AbastForm({s,mut,close,init,plate}){
   ${(tank>0||over)&&html`<p class="col-span-2 -mt-1 text-sm ${over?'text-bad':'text-mute'}" role=${over?'alert':'status'}>${over?'Atenção: '+f2(+f.liters)+' L é mais que a capacidade do tanque ('+N(tank)+' L). Confira os litros ou a capacidade no cadastro do veículo.':'Capacidade do tanque: '+N(tank)+' L.'}</p>`}
   <div class="col-span-2"><${Fld} l="Tanque cheio?"><${Sel} v=${f.full} on=${u('full')} opts=${[['1','Sim, completei o tanque'],['0','Não, abastecimento parcial']]}/><//></div>
   <div class="col-span-2"><${Fld} l="Observação (opcional)"><${Inp} v=${f.note} on=${u('note')} ph="Escolha abaixo ou digite (posto, combustível...)"/><//>
-   <div class="mt-2 flex flex-wrap gap-2" role="group" aria-label="Observações prontas">${FUEL_OBS.map(o=>html`<button type="button" key=${o} aria-pressed=${f.note===o} onClick=${()=>setF(p=>({...p,note:p.note===o?'':o}))} class=${'rounded-md border px-3 py-1.5 text-sm '+(f.note===o?'border-2 border-ink bg-bg font-semibold':'border-line bg-panel')}>${o}</button>`)}</div></div>
+   <${ObsChips} v=${f.note} on=${x=>setF(p=>({...p,note:x}))}/></div>
  </div><p class="mt-2 text-xs text-mute">O valor total é litros × preço por litro, calculado automaticamente. ${f.price!==''?'Usando o preço informado.':mp>0?'Usando o preço do litro de '+fmtD(mpk)+' ('+brl3(mp)+')'+(mpk===f.date?'.':', o último cadastrado até a data do abastecimento.'):'Não há preço cadastrado até a data do abastecimento; informe o preço ou cadastre o preço do litro por data na tela de abastecimentos.'} ${mt(s,f.plate).eq?'O horímetro do equipamento':'O km do veículo'} (${mv(s,f.plate,cur)} hoje) é atualizado automaticamente quando o valor informado for maior. O consumo médio (${mt(s,f.plate).eq?'L/h':'km/L'}) usa abastecimentos com tanque cheio.</p>
  <${Foot} err=${err} close=${close} ok=${sub} label=${edit?'Salvar abastecimento':'Registrar abastecimento'}/>`}
 
@@ -1344,6 +1344,7 @@ const tankHist=v=>v&&v.tanks&&v.tanks.length?[...v.tanks].sort((a,b)=>(a.from||'
 const capAt=(v,d)=>{let c=0;const dd=d||'9999-12-31';for(const e of tankHist(v)){if((e.from||'')<=dd)c=e.cap}return c};
 const fuelOver=(s,pl)=>{const vm={};(s.vehicles||[]).forEach(v=>{vm[v.plate]=v});const out=[];(s.fuel||[]).forEach(x=>{if(pl&&x.plate!==pl)return;const v=vm[x.plate],c=v?capAt(v,x.date):0;if(c>0&&x.liters>c+0.0001)out.push({x,v,cap:c,exc:x.liters-c})});return out.sort((a,b)=>b.x.date.localeCompare(a.x.date)||a.x.plate.localeCompare(b.x.plate))};
 const FUEL_OBS=['GARAGEM RAF','GARAGEM AMETA','LOCAÇÃO DE EQUIPAMENTO','LOCAÇÃO DE VEICULO'];
+const ObsChips=({v,on})=>html`<div class="mt-2 flex flex-wrap gap-2" role="group" aria-label="Observações prontas">${FUEL_OBS.map(o=>html`<button type="button" key=${o} aria-pressed=${v===o} onClick=${()=>on(v===o?'':o)} class=${'rounded-md border px-3 py-1.5 text-sm '+(v===o?'border-2 border-ink bg-bg font-semibold':'border-line bg-panel')}>${o}</button>`)}</div>`;
 const dayCalc=(rate,cap,list)=>{const tot=list.reduce((a,x)=>a+(+x.liters||0),0),ks=list.map(x=>+x.km),d=Math.max(...ks)-Math.min(...ks),extra=rate>0?d*rate:0;return{tot,d,extra,allowed:cap+extra,over:cap>0&&tot>cap+extra+0.0001}};
 const fuelIssues=s=>{const out=[],vm={},td=today(),by={};(s.vehicles||[]).forEach(v=>{vm[v.plate]=v});(s.fuel||[]).forEach(x=>{(by[x.plate]=by[x.plate]||[]).push(x)});
  const add=(sev,tipo,x,det)=>out.push({sev,tipo,x,det,key:tipo+'|'+x.id});
@@ -1509,7 +1510,7 @@ function TransfForm({s,mut,close,plates,to,onDone}){
   <${Fld} l="Transferir para"><${Sel} v=${f.to} on=${u('to')} opts=${[...cs.map(c=>[c.id,c.name+(c.code?' · '+c.code:'')]),['','Sem centro de custo']]}/><//>
   ${virgin&&f.start?null:html`<${Fld} l="A partir de qual data?"><${Inp} type="date" v=${f.date} on=${u('date')}/><//>`}
   ${virgin&&html`<label class="flex items-start gap-2 text-sm"><input type="checkbox" class="mt-1" checked=${f.start} onChange=${e=>setF(x=>({...x,start:e.target.checked}))}/><span>Vale desde o início. Os lançamentos antigos (abastecimentos, serviços e custos de pneus) passam a contar nesse centro de custo.</span></label>`}
-  <${Fld} l="Observação (opcional)"><${Inp} v=${f.note} on=${u('note')} ph="Motivo da transferência"/><//>
+  <div><${Fld} l="Observação (opcional)"><${Inp} v=${f.note} on=${u('note')} ph="Escolha abaixo ou digite o motivo da transferência"/><//><${ObsChips} v=${f.note} on=${x=>setF(p=>({...p,note:x}))}/></div>
   ${imp.n>0&&html`<div class="rounded-md border border-warn p-3 text-sm" role="status"><b>Transferência retroativa:</b> ${imp.n} ${imp.n===1?'lançamento':'lançamentos'} (${brl(imp.v)}) de ${imp.pl} ${imp.pl===1?'unidade':'unidades'} já feitos a partir de ${fromStart?'início':fmtD(f.date)} passam a contar em <b>${ccNm(s,f.to)}</b>, e saem do centro de custo em que estão hoje.</div>`}
   <p class="text-xs text-mute">Pode ser uma data passada. Os custos lançados antes da data ficam no centro de custo anterior e, a partir dela, passam automaticamente para o escolhido, até a próxima transferência da unidade.</p></div>
   <${Foot} err=${err} close=${close} ok=${sub} label="Transferir"/>`}
@@ -1533,7 +1534,7 @@ function EditAllocForm({s,mut,close,a,onDone}){
   <${Fld} l="Transferido para"><${Sel} v=${f.to} on=${u('to')} opts=${[...ccAll(s).map(c=>[c.id,c.name+(c.code?' · '+c.code:'')]),['','Sem centro de custo']]}/><//>
   ${isFirst&&f.start?null:html`<${Fld} l="A partir de qual data?"><${Inp} type="date" v=${f.date} on=${u('date')}/><//>`}
   ${isFirst&&html`<label class="flex items-start gap-2 text-sm"><input type="checkbox" class="mt-1" checked=${f.start} onChange=${e=>setF(x=>({...x,start:e.target.checked}))}/><span>Vale desde o início (inclui os lançamentos mais antigos).</span></label>`}
-  <${Fld} l="Observação (opcional)"><${Inp} v=${f.note} on=${u('note')} ph="Motivo da transferência"/><//>
+  <div><${Fld} l="Observação (opcional)"><${Inp} v=${f.note} on=${u('note')} ph="Escolha abaixo ou digite o motivo da transferência"/><//><${ObsChips} v=${f.note} on=${x=>setF(p=>({...p,note:x}))}/></div>
   <div class=${'rounded-md border p-3 text-sm '+(imp.n?'border-warn':'border-line')} role="status">${imp.n?html`<b>Reajuste dos custos:</b> ${imp.n} ${imp.n===1?'lançamento':'lançamentos'} (${brl(imp.v)}) ${imp.n===1?'muda':'mudam'} de centro de custo ao salvar.<div class="mt-1 text-xs text-mute">${imp.moves.map(m=>html`<div key=${m.from+'>'+m.to}>${ccNm(s,m.from)} → ${ccNm(s,m.to)}: ${m.n} ${m.n===1?'lançamento':'lançamentos'}, ${brl(m.v)}</div>`)}</div>`:html`Nenhum lançamento muda de centro de custo com essa edição.`}</div></div>
   <${Foot} err=${err} close=${close} ok=${sub} label="Salvar edição"/>`}
 
