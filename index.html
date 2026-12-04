@@ -939,17 +939,17 @@ function PdfCadastro({s,mut,close}){
  return html`<div class="grid gap-3">
   <p class="text-sm"><b>${name}</b>: encontrei ${rows.length} ${rows.length===1?'linha':'linhas'} possível${rows.length===1?'':'is'} de pneu. Confira cada uma, corrija o que precisar e só então cadastre. Desmarque as que não devem entrar.</p>
   ${rows.length===0&&html`<p class="rounded-md border border-warn p-3 text-sm">Não reconheci nenhum pneu. Use "Adicionar linha" para digitar manualmente ou abra "Texto lido do PDF" para ver o que o sistema enxergou.</p>`}
-  <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left text-mute">${['','Fogo','Marca','Modelo','Medida','DOT','Valor (R$)','Sulco','Tipo','Situação',''].map((c,i)=>html`<th key=${i} class="px-2 py-1 font-medium whitespace-nowrap">${c}</th>`)}</tr></thead><tbody>
+  <div class="overflow-x-auto"><table class="w-full min-w-[78rem] text-sm"><thead><tr class="text-left text-mute">${['','Fogo','Marca','Modelo','Medida','DOT','Valor (R$)','Sulco','Tipo','Situação',''].map((c,i)=>html`<th key=${i} class="px-2 py-1 font-medium whitespace-nowrap">${c}</th>`)}</tr></thead><tbody>
   ${rows.map(r=>{const q=res.get(r.id);return html`<${Fragment} key=${r.id}><tr class=${'border-t border-line align-top '+(r.on?'':'opacity-50')}>
    <td class="px-2 py-2"><input type="checkbox" checked=${r.on} onChange=${e=>up(r.id,'on',e.target.checked)} aria-label="Incluir esta linha"/></td>
-   <td class="px-2 py-1 w-28"><${Inp} v=${r.fogo} on=${e=>up(r.id,'fogo',e.target.value)}/></td>
-   <td class="px-2 py-1 w-32"><${Inp} v=${r.brand} on=${e=>up(r.id,'brand',e.target.value)}/></td>
+   <td class="px-2 py-1 w-36 min-w-[9rem]"><${Inp} v=${r.fogo} on=${e=>up(r.id,'fogo',e.target.value)}/></td>
+   <td class="px-2 py-1 w-40 min-w-[10rem]"><${Inp} v=${r.brand} on=${e=>up(r.id,'brand',e.target.value)}/></td>
    <td class="px-2 py-1 min-w-[9rem]"><${Inp} v=${r.model} on=${e=>up(r.id,'model',e.target.value)}/></td>
-   <td class="px-2 py-1 w-36"><${Inp} v=${r.size} on=${e=>up(r.id,'size',e.target.value)}/></td>
-   <td class="px-2 py-1 w-20"><${Inp} v=${r.dot} on=${e=>up(r.id,'dot',e.target.value)}/></td>
-   <td class="px-2 py-1 w-28"><${Inp} type="number" step="0.01" v=${r.price} on=${e=>up(r.id,'price',e.target.value)}/></td>
-   <td class="px-2 py-1 w-20"><${Inp} type="number" step="0.1" v=${r.tread} on=${e=>up(r.id,'tread',e.target.value)}/></td>
-   <td class="px-2 py-1 w-28"><${Sel} v=${r.cond} on=${e=>up(r.id,'cond',e.target.value)} opts=${Object.keys(CONDL).map(k=>[k,CONDL[k]])}/></td>
+   <td class="px-2 py-1 w-44 min-w-[11rem]"><${Inp} v=${r.size} on=${e=>up(r.id,'size',e.target.value)}/></td>
+   <td class="px-2 py-1 w-24 min-w-[6rem]"><${Inp} v=${r.dot} on=${e=>up(r.id,'dot',e.target.value)}/></td>
+   <td class="px-2 py-1 w-32 min-w-[8rem]"><${Inp} type="number" step="0.01" v=${r.price} on=${e=>up(r.id,'price',e.target.value)}/></td>
+   <td class="px-2 py-1 w-24 min-w-[6rem]"><${Inp} type="number" step="0.1" v=${r.tread} on=${e=>up(r.id,'tread',e.target.value)}/></td>
+   <td class="px-2 py-1 w-32 min-w-[8rem]"><${Sel} v=${r.cond} on=${e=>up(r.id,'cond',e.target.value)} opts=${Object.keys(CONDL).map(k=>[k,CONDL[k]])}/></td>
    <td class="px-2 py-2 text-xs min-w-[9rem]">${!r.on?html`<span class="text-mute">Fora</span>`:q&&q.errs.length?html`<span class="text-bad">${q.errs.join('; ')}</span>`:html`<span class="text-ok font-medium">Pronto</span>`}</td>
    <td class="px-2 py-2"><button type="button" class="text-mute underline" onClick=${()=>setRows(rs=>rs.filter(x=>x.id!==r.id))}>Remover</button></td></tr>
    <tr><td></td><td colSpan="10" class="px-2 pb-2 text-xs text-mute">No PDF: ${r.src}</td></tr><//>`})}</tbody></table></div>
