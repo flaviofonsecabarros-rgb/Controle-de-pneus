@@ -85,7 +85,7 @@ const withSpares=(axs,n)=>{let L=[...axs];const es=()=>L.filter(a=>a.type==='est
  while(es().length<n)L.push({id:'a'+Date.now()+Math.random().toString(36).slice(2,6),name:spareName(L),type:'est',dual:false});
  while(es().length>n){const last=es().slice(-1)[0];L=L.filter(a=>a!==last)}return L};
 const LEG={'Dianteiro Esquerdo':'Eixo 1 · Esquerdo','Dianteiro Direito':'Eixo 1 · Direito','Tração Esquerdo Externo':'Eixo 2 · Esquerdo Externo','Tração Esquerdo Interno':'Eixo 2 · Esquerdo Interno','Tração Direito Interno':'Eixo 2 · Direito Interno','Tração Direito Externo':'Eixo 2 · Direito Externo','Estepe':'Estepe'};
-const migrate=s=>{(s.vehicles||[]).forEach(v=>{if(!v.kind)v.kind='veiculo'});s.tires.forEach(t=>{if(t.brand)t.brand=String(t.brand).toUpperCase()});if(!s.services)s.services=[];if(!s.fuel)s.fuel=[];if(!s.fuelPrices)s.fuelPrices={};if(!s.docs)s.docs=[];Object.keys(s.fuelPrices).forEach(k=>{if(/^\d{4}-\d{2}$/.test(k)){if(!(k+'-01' in s.fuelPrices))s.fuelPrices[k+'-01']=s.fuelPrices[k];delete s.fuelPrices[k]}});if(!s.cc)s.cc=[];if(!s.alloc)s.alloc=[];s.tires.sort(byId);s.vehicles.sort(byPlate);if(s.vehicles.every(v=>v.axles))return s;s.vehicles.forEach(v=>{if(!v.axles)v.axles=defAxles()});const m=x=>x&&x.split(' ⇄ ').map(p=>p.split(' → ').map(q=>LEG[q]||q).join(' → ')).join(' ⇄ ');s.tires.forEach(t=>{if(t.pos)t.pos=LEG[t.pos]||t.pos});s.history.forEach(h=>{h.pos=m(h.pos)});return s};
+const migrate=s=>{(s.vehicles||[]).forEach(v=>{if(!v.kind)v.kind='veiculo'});s.tires.forEach(t=>{if(t.brand)t.brand=String(t.brand).toUpperCase()});if(!s.services)s.services=[];if(!s.fuel)s.fuel=[];if(!s.fuelPrices)s.fuelPrices={};if(!s.docs)s.docs=[];Object.keys(s.fuelPrices).forEach(k=>{if(/^\d{4}-\d{2}$/.test(k)){if(!(k+'-01' in s.fuelPrices))s.fuelPrices[k+'-01']=s.fuelPrices[k];delete s.fuelPrices[k]}});if(!s.cc)s.cc=[];if(!s.alloc)s.alloc=[];s.tires.sort(byId);s.vehicles.sort(byVeh);if(s.vehicles.every(v=>v.axles))return s;s.vehicles.forEach(v=>{if(!v.axles)v.axles=defAxles()});const m=x=>x&&x.split(' ⇄ ').map(p=>p.split(' → ').map(q=>LEG[q]||q).join(' → ')).join(' ⇄ ');s.tires.forEach(t=>{if(t.pos)t.pos=LEG[t.pos]||t.pos});s.history.forEach(h=>{h.pos=m(h.pos)});return s};
 const fresh=()=>migrate(JSON.parse(JSON.stringify(seed)));
 const brl=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const N=n=>Number(n||0).toLocaleString('pt-BR');
@@ -141,6 +141,7 @@ const mv=(s,plate,x)=>mt(s,plate).imp?'sem km':N(x)+' '+mt(s,plate).u;
 const tireOf=(n,id)=>n.tires.find(t=>t.id===id);
 const byId=(a,b)=>String(a.id).localeCompare(String(b.id),'pt-BR',{numeric:true,sensitivity:'base'});
 const byPlate=(a,b)=>String(a.plate).localeCompare(String(b.plate),'pt-BR',{numeric:true,sensitivity:'base'});
+const byVeh=(a,b)=>String(a.model||'').trim().localeCompare(String(b.model||'').trim(),'pt-BR',{numeric:true,sensitivity:'base'})||byPlate(a,b);
 const log=(n,e)=>{const tt=n.tires.find(x=>x.id===e.tireId);n.history.unshift({id:Date.now()+Math.random(),unit:tt?tt.price:null,...e})};
 const unitOf=(s,h)=>h.unit!=null?h.unit:((s.tires.find(x=>x.id===h.tireId)||{}).price??null);
 const brlU=v=>v==null?'—':brl(v);
@@ -446,15 +447,15 @@ function VehicleForm({s,mut,close,kind,init}){
   if(occ)return setE('Retire o pneu do '+occ.name+' antes de reduzir a quantidade de estepes.');
   const bad=imp?null:s.tires.find(t=>t.status==='uso'&&t.plate===o&&t.kmIn!=null&&t.kmIn>+f.km);
   if(bad)return setE((eq?'O horímetro':'O km')+' não pode ficar menor que o do pneu '+bad.id+' quando foi instalado ('+N(bad.kmIn)+').');
-  mut(n=>{const v=n.vehicles.find(x=>x.plate===o);if(!v)return;v.model=f.model.trim();v.empresa=f.empresa.trim().toUpperCase();{const tk=mkTanks();if(tk){v.tanks=tk;v.tank=capAt({tanks:tk},'9999-12-31')}else{delete v.tank;delete v.tanks}}v.km=imp?0:+f.km;v.kind=f.kind;v.axles=withSpares(v.axles||[],nSp);
-   if(p!==o){v.plate=p;['tires','history','services','fuel','alloc','docs'].forEach(k=>(n[k]||[]).forEach(x=>{if(x.plate===o)x.plate=p}));n.vehicles.sort(byPlate)}});
+  mut(n=>{const v=n.vehicles.find(x=>x.plate===o);if(!v)return;v.model=f.model.trim();v.empresa=f.empresa.trim().toUpperCase();{const tk=mkTanks();if(tk){v.tanks=tk;v.tank=capAt({tanks:tk},'9999-12-31')}else{delete v.tank;delete v.tanks}}v.km=imp?0:+f.km;v.kind=f.kind;v.axles=withSpares(v.axles||[],nSp);n.vehicles.sort(byVeh);
+   if(p!==o){v.plate=p;['tires','history','services','fuel','alloc','docs'].forEach(k=>(n[k]||[]).forEach(x=>{if(x.plate===o)x.plate=p}));n.vehicles.sort(byVeh)}});
   FLEET_SEL=p;close()};
  const sub=()=>{if(init)return save();const p=f.plate.trim().toUpperCase();
   if(!p||!f.model.trim())return setE(eq||imp?'Informe a identificação e o modelo.':'Informe placa e modelo.');
   if(s.vehicles.some(v=>v.plate===p))return setE(eq||imp?'Essa identificação já está cadastrada.':'Essa placa já está cadastrada.');
   if(!imp&&(f.km===''||+f.km<0))return setE(eq?'Informe o horímetro atual.':'Informe a quilometragem atual.');
   if(f.tank!==''&&!(+f.tank>0&&+f.tank<=2000))return setE('Capacidade do tanque inválida. Informe os litros (entre 1 e 2000) ou deixe em branco.');
-  mut(n=>{n.vehicles.push({plate:p,model:f.model.trim(),km:imp?0:+f.km,kind:f.kind,empresa:f.empresa.trim().toUpperCase(),...(!imp&&f.tank!==''?{tank:+f.tank,tanks:[{from:'',cap:+f.tank}]}:{}),axles:withSpares(defAxles(),+f.spares)});n.vehicles.sort(byPlate);if(f.cc){n.alloc=n.alloc||[];n.alloc.push({id:Math.max(0,...n.alloc.map(a=>a.id))+1,plate:p,cc:f.cc,date:'',note:'Cadastro inicial'})}});close()};
+  mut(n=>{n.vehicles.push({plate:p,model:f.model.trim(),km:imp?0:+f.km,kind:f.kind,empresa:f.empresa.trim().toUpperCase(),...(!imp&&f.tank!==''?{tank:+f.tank,tanks:[{from:'',cap:+f.tank}]}:{}),axles:withSpares(defAxles(),+f.spares)});n.vehicles.sort(byVeh);if(f.cc){n.alloc=n.alloc||[];n.alloc.push({id:Math.max(0,...n.alloc.map(a=>a.id))+1,plate:p,cc:f.cc,date:'',note:'Cadastro inicial'})}});close()};
  return html`<div class="grid gap-3"><${Fld} l="Tipo de cadastro"><${Sel} v=${f.kind} on=${u('kind')} opts=${[['veiculo','Veículo (conta quilometragem, km)'],['equipamento','Equipamento (conta horímetro, horas)'],['implemento','Implemento (sem km nem horímetro, conta por tempo)']]}/><//>
   <${Fld} l=${eq||imp?'Identificação / patrimônio':'Placa'}><${Inp} v=${f.plate} on=${u('plate')} ph=${eq?'EQ-001':imp?'IMP-001':'ABC-1D23'}/><//><${Fld} l="Modelo"><${Inp} v=${f.model} on=${u('model')}/><//>
   <${Fld} l="Empresa responsável (opcional)"><${Sel} v=${f.empresa} on=${u('empresa')} opts=${[['','Não informada'],...EMPRESAS.map(x=>[x,x]),...(f.empresa&&!EMPRESAS.includes(f.empresa)?[[f.empresa,f.empresa+' (cadastro anterior)']]:[])]}/><//>
