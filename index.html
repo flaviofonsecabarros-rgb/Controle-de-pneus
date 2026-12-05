@@ -53,7 +53,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-off
 <script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
 <script>
-const {useState,useEffect,Fragment}=React;
+const {useState,useEffect,useMemo,Fragment}=React;
 const html=htm.bind(React.createElement);
 const KEY='frota-pneus-v2';
 const POS=['Dianteiro Esquerdo','Dianteiro Direito','Tração Esquerdo Externo','Tração Esquerdo Interno','Tração Direito Interno','Tração Direito Externo','Estepe'];
@@ -85,7 +85,7 @@ const withSpares=(axs,n)=>{let L=[...axs];const es=()=>L.filter(a=>a.type==='est
  while(es().length<n)L.push({id:'a'+Date.now()+Math.random().toString(36).slice(2,6),name:spareName(L),type:'est',dual:false});
  while(es().length>n){const last=es().slice(-1)[0];L=L.filter(a=>a!==last)}return L};
 const LEG={'Dianteiro Esquerdo':'Eixo 1 · Esquerdo','Dianteiro Direito':'Eixo 1 · Direito','Tração Esquerdo Externo':'Eixo 2 · Esquerdo Externo','Tração Esquerdo Interno':'Eixo 2 · Esquerdo Interno','Tração Direito Interno':'Eixo 2 · Direito Interno','Tração Direito Externo':'Eixo 2 · Direito Externo','Estepe':'Estepe'};
-const migrate=s=>{(s.vehicles||[]).forEach(v=>{if(!v.kind)v.kind='veiculo'});s.tires.forEach(t=>{if(t.brand)t.brand=String(t.brand).toUpperCase()});if(!s.services)s.services=[];if(!s.fuel)s.fuel=[];if(!s.fuelPrices)s.fuelPrices={};if(!s.docs)s.docs=[];Object.keys(s.fuelPrices).forEach(k=>{if(/^\d{4}-\d{2}$/.test(k)){if(!(k+'-01' in s.fuelPrices))s.fuelPrices[k+'-01']=s.fuelPrices[k];delete s.fuelPrices[k]}});if(!s.cc)s.cc=[];if(!s.alloc)s.alloc=[];s.tires.sort(byId);s.vehicles.sort(byVeh);if(s.vehicles.every(v=>v.axles))return s;s.vehicles.forEach(v=>{if(!v.axles)v.axles=defAxles()});const m=x=>x&&x.split(' ⇄ ').map(p=>p.split(' → ').map(q=>LEG[q]||q).join(' → ')).join(' ⇄ ');s.tires.forEach(t=>{if(t.pos)t.pos=LEG[t.pos]||t.pos});s.history.forEach(h=>{h.pos=m(h.pos)});return s};
+const migrate=s=>{(s.vehicles||[]).forEach(v=>{if(!v.kind)v.kind='veiculo'});s.tires.forEach(t=>{if(t.brand)t.brand=String(t.brand).toUpperCase()});if(!s.services)s.services=[];if(!s.fuel)s.fuel=[];if(!s.fuelPrices)s.fuelPrices={};if(!s.docs)s.docs=[];Object.keys(s.fuelPrices).forEach(k=>{if(/^\d{4}-\d{2}$/.test(k)){if(!(k+'-01' in s.fuelPrices))s.fuelPrices[k+'-01']=s.fuelPrices[k];delete s.fuelPrices[k]}});if(!s.cc)s.cc=[];if(!s.alloc)s.alloc=[];['mecs','mecDays','mecAtest','mecVac','mecTools','mecTerms'].forEach(k=>{if(!Array.isArray(s[k]))s[k]=[]});if(!s.mecCfg||typeof s.mecCfg!=='object')s.mecCfg={};if(typeof s.mecTpl!=='string')s.mecTpl='';s.tires.sort(byId);s.vehicles.sort(byVeh);if(s.vehicles.every(v=>v.axles))return s;s.vehicles.forEach(v=>{if(!v.axles)v.axles=defAxles()});const m=x=>x&&x.split(' ⇄ ').map(p=>p.split(' → ').map(q=>LEG[q]||q).join(' → ')).join(' ⇄ ');s.tires.forEach(t=>{if(t.pos)t.pos=LEG[t.pos]||t.pos});s.history.forEach(h=>{h.pos=m(h.pos)});return s};
 const fresh=()=>migrate(JSON.parse(JSON.stringify(seed)));
 const brl=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const N=n=>Number(n||0).toLocaleString('pt-BR');
@@ -593,6 +593,7 @@ const ICP={
  clock:()=>html`<g><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g>`,
  fuel:()=>html`<g><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M3 21h12"/><path d="M7 8h4"/><path d="M14 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3"/></g>`,
  docs:()=>html`<g><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></g>`,
+ users:()=>html`<g><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17.5 14.2c2.3.3 4 2 4 4.8"/></g>`,
  wrench:()=>html`<g><path d="M14.7 6.3a4 4 0 0 0-5.4 5.1L3 17.7 6.3 21l6.3-6.3a4 4 0 0 0 5.1-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></g>`,
  users:()=>html`<g><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.2c2.6.2 4.5 2 4.5 5.3"/></g>`
 };
@@ -1800,6 +1801,308 @@ function PdfInstall({s,mut,close}){
   ${sel.length>0&&bad>0&&html`<p class="mt-3 text-sm text-bad" role="alert">${bad} ${bad===1?'linha precisa':'linhas precisam'} de correção antes de aplicar.</p>`}
   <div class="mt-5 flex justify-end gap-2"><${Btn} on=${close}>Cancelar<//><button type="button" onClick=${apply} disabled=${!sel.length||bad>0} class=${'rounded-md bg-accent px-4 py-2 font-medium text-onaccent '+(!sel.length||bad>0?'opacity-50':'')}>Aplicar ${sel.length} ${sel.length===1?'instalação':'instalações'}</button></div>`}
 
+
+/* ===== Mecânicos: cadastro, ponto, atestados, folgas, ferramentas, férias, termos e análise ===== */
+const MST={trab:['T','Trabalhado','var(--ok)'],falta:['F','Falta','var(--bad)'],folga:['Fo','Folga','var(--info)'],atest:['A','Atestado','var(--warn)'],ferias:['Fé','Férias','var(--accent)'],nl:['·','Sem lançamento','var(--mute)']};
+const MKD=[['','— (sem lançamento)'],['trab','Trabalhado'],['falta','Falta'],['folga','Folga']];
+const mcell=k=>({background:'color-mix(in srgb,'+MST[k][2]+' 24%,transparent)',color:'var(--ink)'});
+const dAdd=(d,n)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
+const dDiff=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
+const dRng=(a,b)=>{const r=[];if(!a||!b||a>b)return r;for(let d=a;d<=b&&r.length<1000;d=dAdd(d,1))r.push(d);return r};
+const mnum=v=>{const n=parseFloat(String(v==null?'':v).replace(',','.'));return isNaN(n)?0:n};
+const mid=a=>Math.max(0,...a.map(x=>x.id||0))+1;
+const mm=(n,k)=>n[k]||(n[k]=[]);
+const hh=v=>(Math.round(v*10)/10).toLocaleString('pt-BR',{maximumFractionDigits:1});
+const pc=v=>v==null?'—':v.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+const byNome=(a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR');
+const mecOf=(s,id)=>(s.mecs||[]).find(m=>m.id===id);
+const mecNm=(s,id)=>{const m=mecOf(s,id);return m?m.nome:'(removido)'};
+const mecAct=s=>(s.mecs||[]).filter(m=>m.ativo!==false);
+const mecIdx=s=>{const P={};(s.mecDays||[]).forEach(e=>{P[e.mec+'|'+e.date]=e});const per=arr=>{const m={};(arr||[]).forEach(x=>{(m[x.mec]||(m[x.mec]=[])).push([x.from,x.to])});return m};const A=per(s.mecAtest),V=per(s.mecVac);const inn=(m,id,d)=>(m[id]||[]).some(r=>d>=r[0]&&d<=r[1]);
+ return (id,d)=>{if(inn(A,id,d))return {k:'atest',hn:0,he:0};if(inn(V,id,d))return {k:'ferias',hn:0,he:0};const e=P[id+'|'+d];if(e)return {k:e.kind,hn:e.hn||0,he:e.he||0,e};return {k:'nl',hn:0,he:0}}};
+const mecStats=(st,m,from,to)=>{const lim=today();let b=to>lim?lim:to;if(m.desl&&m.desl<b)b=m.desl;const a=m.adm&&m.adm>from?m.adm:from;const r={trab:0,falta:0,folga:0,atest:0,ferias:0,nl:0,hn:0,he:0,dias:0};dRng(a,b).forEach(d=>{const x=st(m.id,d);r[x.k]++;r.dias++;if(x.k==='trab'){r.hn+=x.hn;r.he+=x.he}});r.esc=r.trab+r.falta+r.atest;r.ass=r.esc?r.trab/r.esc*100:null;r.mh=r.trab?(r.hn+r.he)/r.trab:null;return r};
+const cnhSt=m=>{if(!m.cnh)return null;if(!m.cnhv)return {t:'CNH '+(m.cat||'sim'),c:'text-mute'};const d=dDiff(today(),m.cnhv);if(d<0)return {t:'CNH vencida em '+fmtD(m.cnhv),c:'text-bad font-medium'};if(d<=60)return {t:'CNH vence em '+d+(d===1?' dia':' dias'),c:'text-warn font-medium'};return {t:'CNH '+(m.cat||'')+' até '+fmtD(m.cnhv),c:'text-mute'}};
+const MEC_TPL='TERMO DE RESPONSABILIDADE PELA GUARDA E USO DE FERRAMENTAS\n\nEu, {{NOME}}, função {{FUNCAO}}, empregado(a) da empresa {{EMPRESA}}, declaro que recebi, nesta data, as ferramentas relacionadas abaixo, em perfeito estado de conservação e funcionamento.\n\n{{FERRAMENTAS}}\n\nComprometo-me a utilizá-las somente nas atividades da empresa, zelar pela sua guarda e conservação, comunicar imediatamente ao responsável qualquer dano, perda ou furto, e devolvê-las quando solicitado ou no encerramento do meu contrato de trabalho.\n\nEstou ciente de que, em caso de perda, extravio ou dano por mau uso ou negligência, poderá haver ressarcimento, conforme a legislação trabalhista vigente.\n\n{{LOCALIZACAO}}, {{DATA}}.';
+const mesc=x=>String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const DEXT=d=>{const M=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];const p=d.split('-');return +p[2]+' de '+M[+p[1]-1]+' de '+p[0]};
+const termoDoc=(tpl,m,date,tools)=>{
+ const tb='<table><thead><tr><th>#</th><th>Ferramenta</th><th>Código / identificação</th><th>Qtd.</th></tr></thead><tbody>'+tools.map((t,i)=>'<tr><td>'+(i+1)+'</td><td>'+mesc(t.name)+'</td><td>'+mesc(t.code||'—')+'</td><td>'+mesc(t.qty)+'</td></tr>').join('')+'</tbody></table>';
+ const V={NOME:mesc(m.nome),FUNCAO:mesc(m.funcao),EMPRESA:mesc(m.empresa),LOCALIZACAO:mesc(m.loc||'___________'),ADMISSAO:m.adm?fmtD(m.adm):'___/___/_____',DATA:DEXT(date),FERRAMENTAS:'@@TB@@'};
+ const paras=String(tpl||MEC_TPL).split(/\n\s*\n/).map(p=>p.trim()).filter(Boolean);
+ const body=paras.map((p,i)=>{let h=mesc(p).replace(/\{\{([A-Z]+)\}\}/g,(a,k)=>k in V?V[k]:a).replace(/\n/g,'<br>');if(h==='@@TB@@')return tb;h=h.replace('@@TB@@','');return i===0?'<h1>'+h+'</h1>':'<p>'+h+'</p>'}).join('');
+ return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Termo de responsabilidade - '+mesc(m.nome)+'</title><style>@page{size:A4;margin:18mm}body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0;background:#eee}main{max-width:780px;margin:0 auto;background:#fff;padding:36px 44px;min-height:100vh}h1{font-size:16px;text-align:center;margin:0 0 22px}p{font-size:13px;line-height:1.55;text-align:justify}table{width:100%;border-collapse:collapse;margin:14px 0;font-size:12.5px}th,td{border:1px solid #444;padding:5px 8px;text-align:left}th{background:#eee}.sg{display:flex;gap:40px;margin-top:70px}.sg div{flex:1;border-top:1px solid #111;padding-top:6px;font-size:12px;text-align:center}.bt{position:fixed;top:10px;right:10px}@media print{body{background:#fff}main{padding:0;max-width:none}.bt{display:none}}</style></head><body><button class="bt" onclick="window.print()">Imprimir / salvar em PDF</button><main>'+body+'<div class="sg"><div>'+mesc(m.nome)+'<br>Colaborador(a)</div><div>Responsável pela entrega<br>'+mesc(m.empresa)+'</div></div></main></body></html>'};
+const openDoc=h=>{try{const u=URL.createObjectURL(new Blob([h],{type:'text/html'}));return !!window.open(u,'_blank')}catch(_){return false}};
+const Kpi=({l,v,sub})=>html`<div class="rounded-lg border border-line bg-panel p-3"><div class="text-sm text-mute">${l}</div><div class="font-head text-2xl font-semibold tabular-nums">${v}</div>${sub&&html`<div class="text-xs text-mute">${sub}</div>`}</div>`;
+const DateIn=({v,on,min,max})=>html`<input type="date" class=${IN} value=${v} min=${min} max=${max} onChange=${on}/>`;
+const mecMsgOk=m=>html`<p class="text-sm text-ok" role="status">${m}</p>`;
+
+function MecForm({s,mut,close,init}){
+ const e0=init||{};
+ const [f,u,setF]=useF({nome:e0.nome||'',funcao:e0.funcao||'MECÂNICO',empresa:e0.empresa||EMPRESAS[0],tel:e0.tel||'',loc:e0.loc||'',adm:e0.adm||'',orig:e0.orig||'',aloj:e0.aloj?'1':'0',per:e0.per?'1':'0',ins:e0.ins?'1':'0',cnh:e0.cnh?'1':'0',cat:e0.cat||'',cnhv:e0.cnhv||'',ativo:e0.ativo===false?'0':'1',desl:e0.desl||''});
+ const [err,setE]=useState('');
+ const SN=[['0','Não'],['1','Sim']];
+ const save=()=>{
+  const nome=f.nome.trim().toUpperCase(),funcao=f.funcao.trim().toUpperCase();
+  if(!nome)return setE('Informe o nome do mecânico.');
+  if(!funcao)return setE('Informe a função.');
+  if((s.mecs||[]).some(x=>x.nome===nome&&(!init||x.id!==init.id)))return setE('Já existe um mecânico com este nome.');
+  if(f.adm&&f.desl&&f.ativo==='0'&&f.desl<f.adm)return setE('A data de desligamento não pode ser anterior à admissão.');
+  const d={nome,funcao,empresa:f.empresa,tel:f.tel.trim(),loc:f.loc.trim().toUpperCase(),adm:f.adm,orig:f.orig.trim().toUpperCase(),aloj:f.aloj==='1',per:f.per==='1',ins:f.ins==='1',cnh:f.cnh==='1',cat:f.cnh==='1'?f.cat.trim().toUpperCase():'',cnhv:f.cnh==='1'?f.cnhv:'',ativo:f.ativo==='1',desl:f.ativo==='0'?f.desl:''};
+  mut(n=>{const a=mm(n,'mecs');if(init){const i=a.findIndex(x=>x.id===init.id);if(i>=0)a[i]={...a[i],...d}}else a.push({id:mid(a),...d});a.sort(byNome)});close()};
+ return html`<div class="grid gap-3 sm:grid-cols-2">
+  <div class="sm:col-span-2"><${Fld} l="Nome completo *"><${Inp} v=${f.nome} on=${u('nome')}/><//></div>
+  <${Fld} l="Função *"><${Inp} v=${f.funcao} on=${u('funcao')} ph="Ex.: MECÂNICO, AJUDANTE"/><//>
+  <${Fld} l="Empresa *"><${Sel} v=${f.empresa} on=${u('empresa')} opts=${EMPRESAS.map(x=>[x,x])}/><//>
+  <${Fld} l="Telefone / contato"><${Inp} v=${f.tel} on=${u('tel')} ph="(91) 90000-0000"/><//>
+  <${Fld} l="Localização (obra / centro de custo)"><input class=${IN+' uppercase'} list="mec-loc" value=${f.loc} onChange=${e=>{UP(e);u('loc')(e)}}/><datalist id="mec-loc">${ccAll(s).map(c=>html`<option key=${c.id} value=${c.name}/>`)}</datalist><//>
+  <${Fld} l="Data de admissão"><${DateIn} v=${f.adm} on=${u('adm')}/><//>
+  <${Fld} l="Cidade de origem"><${Inp} v=${f.orig} on=${u('orig')}/><//>
+  <${Fld} l="Alojado?"><${Sel} v=${f.aloj} on=${u('aloj')} opts=${SN}/><//>
+  <${Fld} l="Recebe periculosidade?"><${Sel} v=${f.per} on=${u('per')} opts=${SN}/><//>
+  <${Fld} l="Recebe insalubridade?"><${Sel} v=${f.ins} on=${u('ins')} opts=${SN}/><//>
+  <${Fld} l="Possui CNH?"><${Sel} v=${f.cnh} on=${u('cnh')} opts=${SN}/><//>
+  ${f.cnh==='1'&&html`<${Fld} l="Categoria da CNH"><${Inp} v=${f.cat} on=${u('cat')} ph="Ex.: B, C, D, E"/><//><${Fld} l="Validade da CNH (opcional)"><${DateIn} v=${f.cnhv} on=${u('cnhv')}/><//>`}
+  <${Fld} l="Situação"><${Sel} v=${f.ativo} on=${u('ativo')} opts=${[['1','Ativo'],['0','Desligado / inativo']]}/><//>
+  ${f.ativo==='0'&&html`<${Fld} l="Data de desligamento (opcional)"><${DateIn} v=${f.desl} on=${u('desl')}/><//>`}</div>
+  ${err&&html`<p class="mt-3 text-sm text-bad" role="alert">${err}</p>`}
+  <div class="mt-5 flex justify-end gap-2"><${Btn} on=${close}>Cancelar<//><${Btn} p=${1} on=${save}>${init?'Salvar alterações':'Cadastrar mecânico'}<//></div>`}
+
+function DayOne({s,mut,close,mec,date,kind}){
+ const ex=(s.mecDays||[]).find(x=>x.mec===mec&&x.date===date);
+ const [f,u,setF]=useF({date:date||today(),kind:ex?ex.kind:(kind||'trab'),hn:ex?String(ex.hn||''):'8',he:ex?String(ex.he||''):'',note:ex&&ex.note||''});
+ const [err,setE]=useState('');
+ const save=()=>{if(!f.date)return setE('Informe a data.');if(f.kind==='trab'){const a=mnum(f.hn),b=mnum(f.he);if(a<0||b<0||a+b>24)return setE('Horas inválidas: o total do dia não pode passar de 24 h.')}
+  mut(n=>{const a=mm(n,'mecDays');const i=a.findIndex(y=>y.mec===mec&&y.date===f.date);if(!f.kind){if(i>=0)a.splice(i,1);return}const e={mec,date:f.date,kind:f.kind,hn:f.kind==='trab'?mnum(f.hn):0,he:f.kind==='trab'?mnum(f.he):0,note:f.note.trim()};if(i>=0)a[i]={...a[i],...e};else a.push({id:mid(a),...e})});close()};
+ return html`<p class="text-sm text-mute mb-3"><b class="text-ink">${mecNm(s,mec)}</b></p><div class="grid gap-3 sm:grid-cols-2">
+  <${Fld} l="Data"><${DateIn} v=${f.date} on=${u('date')}/><//>
+  <${Fld} l="Situação do dia"><${Sel} v=${f.kind} on=${e=>setF(p=>({...p,kind:e.target.value,hn:e.target.value==='trab'&&!p.hn?'8':p.hn}))} opts=${MKD.map((k,i)=>i===0?['','Remover lançamento']:k)}/><//>
+  ${f.kind==='trab'&&html`<${Fld} l="Horas normais"><${Inp} type="number" step="0.5" v=${f.hn} on=${u('hn')}/><//><${Fld} l="Horas extras"><${Inp} type="number" step="0.5" v=${f.he} on=${u('he')}/><//>`}
+  <div class="sm:col-span-2"><${Fld} l="Observação (opcional)"><${Inp} v=${f.note} on=${u('note')}/><//></div></div>
+  ${err&&html`<p class="mt-3 text-sm text-bad" role="alert">${err}</p>`}
+  <div class="mt-5 flex justify-end gap-2"><${Btn} on=${close}>Cancelar<//><${Btn} p=${1} on=${save}>Salvar<//></div>`}
+
+function AtestForm({s,mut,close,init}){
+ const [f,u]=useF({mec:init?String(init.mec):String((mecAct(s)[0]||{}).id||''),from:init?init.from:today(),to:init?init.to:today(),note:init?init.note||'':''});
+ const [err,setE]=useState('');
+ const dias=f.from&&f.to&&f.to>=f.from?dDiff(f.from,f.to)+1:0;
+ const save=()=>{if(!f.mec)return setE('Escolha o mecânico.');if(!f.from||!f.to)return setE('Informe o período do atestado.');if(f.to<f.from)return setE('A data final não pode ser anterior à inicial.');
+  const id=+f.mec;if((s.mecAtest||[]).some(x=>x.mec===id&&(!init||x.id!==init.id)&&f.from<=x.to&&f.to>=x.from))return setE('Este período cruza com outro atestado do mesmo mecânico.');
+  mut(n=>{const a=mm(n,'mecAtest');const d={mec:id,from:f.from,to:f.to,note:f.note.trim()};if(init){const i=a.findIndex(x=>x.id===init.id);if(i>=0)a[i]={...a[i],...d}}else a.push({id:mid(a),...d})});close()};
+ return html`<div class="grid gap-3 sm:grid-cols-2">
+  <div class="sm:col-span-2"><${Fld} l="Mecânico *"><${Sel} v=${f.mec} on=${u('mec')} opts=${(s.mecs||[]).map(m=>[String(m.id),m.nome])}/><//></div>
+  <${Fld} l="Primeiro dia do atestado"><${DateIn} v=${f.from} on=${u('from')}/><//>
+  <${Fld} l="Último dia do atestado"><${DateIn} v=${f.to} on=${u('to')}/><//>
+  <div class="sm:col-span-2 text-sm text-mute">${dias?dias+(dias===1?' dia de atestado.':' dias de atestado.'):''}</div>
+  <div class="sm:col-span-2"><${Fld} l="Observação (opcional)"><${Inp} v=${f.note} on=${u('note')} ph="Não é preciso informar a doença"/><//></div></div>
+  ${err&&html`<p class="mt-3 text-sm text-bad" role="alert">${err}</p>`}
+  <div class="mt-5 flex justify-end gap-2"><${Btn} on=${close}>Cancelar<//><${Btn} p=${1} on=${save}>${init?'Salvar':'Registrar atestado'}<//></div>`}
+
+function VacForm({s,mut,close,init}){
+ const [f,u]=useF({mec:init?String(init.mec):String((mecAct(s)[0]||{}).id||''),from:init?init.from:'',to:init?init.to:'',note:init?init.note||'':''});
+ const [err,setE]=useState('');
+ const dias=f.from&&f.to&&f.to>=f.from?dDiff(f.from,f.to)+1:0;
+ const save=()=>{if(!f.mec)return setE('Escolha o mecânico.');if(!f.from||!f.to)return setE('Informe o início e o fim das férias.');if(f.to<f.from)return setE('A data final não pode ser anterior à inicial.');
+  const id=+f.mec;if((s.mecVac||[]).some(x=>x.mec===id&&(!init||x.id!==init.id)&&f.from<=x.to&&f.to>=x.from))return setE('Este período cruza com outras férias do mesmo mecânico.');
+  mut(n=>{const a=mm(n,'mecVac');const d={mec:id,from:f.from,to:f.to,note:f.note.trim()};if(init){const i=a.findIndex(x=>x.id===init.id);if(i>=0)a[i]={...a[i],...d}}else a.push({id:mid(a),...d})});close()};
+ return html`<div class="grid gap-3 sm:grid-cols-2">
+  <div class="sm:col-span-2"><${Fld} l="Mecânico *"><${Sel} v=${f.mec} on=${u('mec')} opts=${(s.mecs||[]).map(m=>[String(m.id),m.nome])}/><//></div>
+  <${Fld} l="Início das férias"><${DateIn} v=${f.from} on=${u('from')}/><//>
+  <${Fld} l="Fim das férias"><${DateIn} v=${f.to} on=${u('to')}/><//>
+  <div class="sm:col-span-2 text-sm text-mute">${dias?dias+(dias===1?' dia':' dias')+' corridos.':''}</div>
+  <div class="sm:col-span-2"><${Fld} l="Observação (opcional)"><${Inp} v=${f.note} on=${u('note')}/><//></div></div>
+  ${err&&html`<p class="mt-3 text-sm text-bad" role="alert">${err}</p>`}
+  <div class="mt-5 flex justify-end gap-2"><${Btn} on=${close}>Cancelar<//><${Btn} p=${1} on=${save}>${init?'Salvar':'Lançar férias'}<//></div>`}
+
+function ToolForm({s,mut,close,init,mec}){
+ const [f,u]=useF({mec:init?String(init.mec):String(mec||(mecAct(s)[0]||{}).id||''),name:init?init.name:'',code:init?init.code||'':'',qty:init?String(init.qty):'1',date:init?init.date:today(),note:init?init.note||'':''});
+ const [err,setE]=useState('');
+ const save=()=>{const name=f.name.trim().toUpperCase();if(!f.mec)return setE('Escolha o mecânico.');if(!name)return setE('Informe o nome da ferramenta.');const q=Math.floor(mnum(f.qty));if(q<1)return setE('A quantidade precisa ser 1 ou mais.');if(!f.date)return setE('Informe a data de entrega.');
+  mut(n=>{const a=mm(n,'mecTools');const d={mec:+f.mec,name,code:f.code.trim().toUpperCase(),qty:q,date:f.date,note:f.note.trim()};if(init){const i=a.findIndex(x=>x.id===init.id);if(i>=0)a[i]={...a[i],...d}}else a.push({id:mid(a),...d,back:''})});close()};
+ return html`<div class="grid gap-3 sm:grid-cols-2">
+  <div class="sm:col-span-2"><${Fld} l="Mecânico *"><${Sel} v=${f.mec} on=${u('mec')} opts=${(s.mecs||[]).map(m=>[String(m.id),m.nome])}/><//></div>
+  <div class="sm:col-span-2"><${Fld} l="Ferramenta *"><${Inp} v=${f.name} on=${u('name')} ph="Ex.: CHAVE DE ROQUE 1 POL"/><//></div>
+  <${Fld} l="Código / identificação (opcional)"><${Inp} v=${f.code} on=${u('code')}/><//>
+  <${Fld} l="Quantidade"><${Inp} type="number" step="1" v=${f.qty} on=${u('qty')}/><//>
+  <${Fld} l="Data de entrega"><${DateIn} v=${f.date} on=${u('date')}/><//>
+  <${Fld} l="Observação (opcional)"><${Inp} v=${f.note} on=${u('note')}/><//></div>
+  ${err&&html`<p class="mt-3 text-sm text-bad" role="alert">${err}</p>`}
+  <div class="mt-5 flex justify-end gap-2"><${Btn} on=${close}>Cancelar<//><${Btn} p=${1} on=${save}>${init?'Salvar':'Entregar ferramenta'}<//></div>`}
+
+function RetForm({s,mut,close,tool}){
+ const [d,setD]=useState(today());const [err,setE]=useState('');
+ const save=()=>{if(!d)return setE('Informe a data.');if(d<tool.date)return setE('A devolução não pode ser anterior à entrega ('+fmtD(tool.date)+').');mut(n=>{const t=mm(n,'mecTools').find(x=>x.id===tool.id);if(t)t.back=d});close()};
+ return html`<p class="text-sm"><b>${tool.name}</b>${tool.code?' · '+tool.code:''} · ${tool.qty} un. com <b>${mecNm(s,tool.mec)}</b> desde ${fmtD(tool.date)}.</p>
+  <div class="mt-3"><${Fld} l="Data da devolução"><${DateIn} v=${d} on=${e=>setD(e.target.value)}/><//></div>
+  ${err&&html`<p class="mt-3 text-sm text-bad" role="alert">${err}</p>`}
+  <div class="mt-5 flex justify-end gap-2"><${Btn} on=${close}>Cancelar<//><${Btn} p=${1} on=${save}>Registrar devolução<//></div>`}
+
+function TplForm({s,mut,close}){
+ const [t,setT]=useState(s.mecTpl||MEC_TPL);
+ return html`<p class="text-sm text-mute">Este é o texto do termo. Separe os parágrafos com uma linha em branco; a primeira linha vira o título. Campos automáticos: <b>{{NOME}}</b>, <b>{{FUNCAO}}</b>, <b>{{EMPRESA}}</b>, <b>{{LOCALIZACAO}}</b>, <b>{{ADMISSAO}}</b>, <b>{{DATA}}</b> e <b>{{FERRAMENTAS}}</b> (tabela com as ferramentas). As linhas de assinatura são acrescentadas no fim.</p>
+  <textarea class=${IN+' h-72 text-sm'} value=${t} onChange=${e=>setT(e.target.value)} aria-label="Texto do termo"></textarea>
+  <div class="mt-5 flex justify-between gap-2"><${Btn} on=${()=>setT(MEC_TPL)}>Voltar ao modelo provisório<//><div class="flex gap-2"><${Btn} on=${close}>Cancelar<//><${Btn} p=${1} on=${()=>{mut(n=>{n.mecTpl=t.trim()===MEC_TPL.trim()?'':t});close()}}>Salvar modelo<//></div></div>`}
+
+function TermoForm({s,mut,close,mec}){
+ const [id,setId]=useState(String(mec||(mecAct(s)[0]||{}).id||''));
+ const m=mecOf(s,+id);
+ const em=(s.mecTools||[]).filter(t=>t.mec===+id&&!t.back);
+ const [sel,setSel]=useState(null);const [date,setDate]=useState(today());const [msg,setMsg]=useState('');
+ useEffect(()=>{setSel(null)},[id]);
+ const ch=sel||em.map(t=>t.id);
+ const tools=em.filter(t=>ch.includes(t.id));
+ const doc=m&&tools.length?termoDoc(s.mecTpl||MEC_TPL,m,date,tools):'';
+ const reg=()=>{mut(n=>{const a=mm(n,'mecTerms');a.push({id:mid(a),mec:+id,date,items:tools.map(t=>({name:t.name,code:t.code||'',qty:t.qty}))})});const ok=openDoc(doc);setMsg(ok?'Termo registrado e aberto em nova aba. Use "Imprimir / salvar em PDF".':'Termo registrado. O navegador bloqueou a nova aba: use "Reimprimir" na lista de termos.')};
+ return html`<div class="grid gap-3 sm:grid-cols-2">
+  <${Fld} l="Mecânico"><${Sel} v=${id} on=${e=>setId(e.target.value)} opts=${(s.mecs||[]).map(x=>[String(x.id),x.nome])}/><//>
+  <${Fld} l="Data do termo"><${DateIn} v=${date} on=${e=>setDate(e.target.value)}/><//></div>
+  <div class="mt-3 text-sm"><div class="text-mute">Ferramentas que estão com ele (marque as que entram neste termo)</div>
+   ${em.length===0?html`<p class="mt-1 rounded-md border border-dashed border-line p-3 text-mute">Este mecânico não tem ferramentas em seu poder. Entregue ferramentas na aba Ferramentas primeiro.</p>`:html`<div class="mt-1 grid gap-1">${em.map(t=>html`<label key=${t.id} class="flex items-center gap-2 rounded-md border border-line px-3 py-1.5"><input type="checkbox" checked=${ch.includes(t.id)} onChange=${e=>setSel(e.target.checked?[...ch,t.id]:ch.filter(x=>x!==t.id))}/><span class="grow">${t.name}${t.code?' · '+t.code:''}</span><span class="text-mute">${t.qty} un.</span></label>`)}</div>`}</div>
+  ${doc&&html`<iframe title="Prévia do termo" class="mt-3 h-72 w-full rounded-md border border-line bg-white" srcDoc=${doc}></iframe>`}
+  ${msg&&html`<p class="mt-2 text-sm text-ok" role="status">${msg}</p>`}
+  <div class="mt-5 flex justify-end gap-2"><${Btn} on=${close}>Fechar<//><button type="button" disabled=${!doc} onClick=${reg} class=${'rounded-md bg-accent px-4 py-2 font-medium text-onaccent '+(doc?'':'opacity-50')}>Registrar e imprimir<//></div>`}
+
+function MecAnalise({s,st}){
+ const [per,setPer]=useState('90');const [de,setDe]=useState('');const [ate,setAte]=useState('');const [emp,setEmp]=useState('');const [one,setOne]=useState('');
+ const to=per==='custom'?(ate||today()):today();
+ const from=per==='custom'?(de||'2000-01-01'):per==='all'?'2000-01-01':dAdd(today(),-(+per-1));
+ const base=(s.mecs||[]).filter(m=>!emp||m.empresa===emp);
+ const rows=base.map(m=>({m,r:mecStats(st,m,from,to)})).filter(x=>x.r.dias>0).sort((a,b)=>(b.r.ass==null?-1:b.r.ass)-(a.r.ass==null?-1:a.r.ass)||byNome(a.m,b.m));
+ const T=rows.reduce((a,x)=>{['trab','falta','folga','atest','ferias','nl','hn','he','esc'].forEach(k=>a[k]+=x.r[k]);return a},{trab:0,falta:0,folga:0,atest:0,ferias:0,nl:0,hn:0,he:0,esc:0});
+ const assT=T.esc?T.trab/T.esc*100:null;
+ const col=a=>a==null?'var(--mute)':a>=95?'var(--ok)':a>=85?'var(--warn)':'var(--bad)';
+ const sm=one?mecOf(s,+one):null;
+ const months=[];if(sm){const a=(sm.adm&&sm.adm>from?sm.adm:from).slice(0,7),b=to.slice(0,7);for(let y=+a.slice(0,4),mo=+a.slice(5);y+'-'+String(mo).padStart(2,'0')<=b&&months.length<36;mo++){if(mo>12){mo=1;y++}months.push(y+'-'+String(mo).padStart(2,'0'))}}
+ const mrows=sm?months.map(k=>{const last=new Date(+k.slice(0,4),+k.slice(5),0).getDate();const a=k+'-01',b=k+'-'+String(last).padStart(2,'0');return {k,r:mecStats(st,sm,a>from?a:from,b<to?b:to)}}):[];
+ return html`<div class="grid grid-cols-1 min-w-0 gap-4">
+  <div class="flex flex-wrap items-end gap-2"><div class="w-48"><${Fld} l="Período"><${Sel} v=${per} on=${e=>setPer(e.target.value)} opts=${[['30','Últimos 30 dias'],['90','Últimos 90 dias'],['180','Últimos 180 dias'],['365','Últimos 12 meses'],['all','Desde sempre'],['custom','Personalizado']]}/><//></div>
+   ${per==='custom'&&html`<div class="w-40"><${Fld} l="De"><${DateIn} v=${de} on=${e=>setDe(e.target.value)}/><//></div><div class="w-40"><${Fld} l="Até"><${DateIn} v=${ate} on=${e=>setAte(e.target.value)}/><//></div>`}
+   <div class="w-56"><${Fld} l="Empresa"><${Sel} v=${emp} on=${e=>setEmp(e.target.value)} opts=${[['','Todas as empresas'],...EMPRESAS.map(x=>[x,x])]}/><//></div></div>
+  <div class="grid grid-cols-2 gap-3 lg:grid-cols-6"><${Kpi} l="Assiduidade geral" v=${pc(assT)} sub="dias trabalhados ÷ dias de escala"/><${Kpi} l="Dias trabalhados" v=${T.trab}/><${Kpi} l="Faltas" v=${T.falta}/><${Kpi} l="Dias de atestado" v=${T.atest}/><${Kpi} l="Horas extras" v=${hh(T.he)+' h'} sub=${'Horas normais: '+hh(T.hn)+' h'}/><${Kpi} l="Sem lançamento" v=${T.nl} sub="dias fora do cálculo"/></div>
+  ${rows.length===0?html`<${Empty}>Nenhum mecânico com dias no período. Cadastre os mecânicos e lance o ponto na aba Ponto.<//>`:html`
+  <div class="min-w-0 rounded-lg border border-line bg-panel p-4"><h3 class="font-head text-xl font-semibold">Assiduidade por mecânico</h3><p class="text-sm text-mute">Dias de escala = trabalhados + faltas + dias de atestado (folgas, férias e dias sem lançamento ficam fora). Verde a partir de 95%, amarelo de 85% a 95%, vermelho abaixo de 85%.</p>
+   <div class="mt-3 grid gap-2">${rows.map(x=>html`<div key=${x.m.id} class="flex items-center gap-3"><div class="w-40 shrink-0 truncate text-sm" title=${x.m.nome}>${x.m.nome}</div><div class="h-3 grow rounded-sm bg-line/50 overflow-hidden"><div style=${{width:(x.r.ass==null?0:x.r.ass)+'%',height:'100%',background:col(x.r.ass)}}></div></div><div class="w-16 text-right text-sm tabular-nums">${pc(x.r.ass)}</div></div>`)}</div></div>
+  <div class="overflow-x-auto rounded-lg border border-line bg-panel"><table class="tbl w-full text-sm whitespace-nowrap"><thead><tr class="text-left text-mute">${['Mecânico','Função','Trabalhados','Faltas','Atestado (dias)','Folgas','Férias (dias)','Sem lançamento','Horas normais','Horas extras','Média h/dia','Assiduidade'].map((c,i)=>html`<th key=${i} class="px-3 py-2 font-medium">${c}</th>`)}</tr></thead><tbody>
+   ${rows.map(x=>html`<tr key=${x.m.id} class="border-t border-line cursor-pointer hover:bg-line/30" onClick=${()=>setOne(String(x.m.id))}><td class="px-3 py-2 font-semibold">${x.m.nome}</td><td class="px-3 py-2">${x.m.funcao}</td><td class="px-3 py-2 tabular-nums">${x.r.trab}</td><td class="px-3 py-2 tabular-nums" style=${{color:x.r.falta?'var(--bad)':''}}>${x.r.falta}</td><td class="px-3 py-2 tabular-nums">${x.r.atest}</td><td class="px-3 py-2 tabular-nums">${x.r.folga}</td><td class="px-3 py-2 tabular-nums">${x.r.ferias}</td><td class="px-3 py-2 tabular-nums text-mute">${x.r.nl}</td><td class="px-3 py-2 tabular-nums">${hh(x.r.hn)}</td><td class="px-3 py-2 tabular-nums">${hh(x.r.he)}</td><td class="px-3 py-2 tabular-nums">${x.r.mh==null?'—':hh(x.r.mh)}</td><td class="px-3 py-2 tabular-nums font-semibold" style=${{color:col(x.r.ass)}}>${pc(x.r.ass)}</td></tr>`)}</tbody></table></div>
+  <div class="flex flex-wrap items-end gap-2"><div class="w-64"><${Fld} l="Ver mês a mês de um mecânico"><${Sel} v=${one} on=${e=>setOne(e.target.value)} opts=${[['','Escolha…'],...rows.map(x=>[String(x.m.id),x.m.nome])]}/><//></div></div>
+  ${sm&&html`<div class="overflow-x-auto rounded-lg border border-line bg-panel"><table class="tbl w-full text-sm whitespace-nowrap"><caption class="px-3 pt-3 text-left font-head text-lg font-semibold">${sm.nome}: mês a mês</caption><thead><tr class="text-left text-mute">${['Mês','Trabalhados','Faltas','Atestado','Folgas','Férias','Sem lançamento','Horas totais','Assiduidade'].map((c,i)=>html`<th key=${i} class="px-3 py-2 font-medium">${c}</th>`)}</tr></thead><tbody>
+   ${mrows.map(x=>html`<tr key=${x.k} class="border-t border-line"><td class="px-3 py-2">${x.k.slice(5)}/${x.k.slice(0,4)}</td><td class="px-3 py-2 tabular-nums">${x.r.trab}</td><td class="px-3 py-2 tabular-nums">${x.r.falta}</td><td class="px-3 py-2 tabular-nums">${x.r.atest}</td><td class="px-3 py-2 tabular-nums">${x.r.folga}</td><td class="px-3 py-2 tabular-nums">${x.r.ferias}</td><td class="px-3 py-2 tabular-nums text-mute">${x.r.nl}</td><td class="px-3 py-2 tabular-nums">${hh(x.r.hn+x.r.he)}</td><td class="px-3 py-2 tabular-nums font-semibold" style=${{color:col(x.r.ass)}}>${pc(x.r.ass)}</td></tr>`)}</tbody></table></div>`}`}</div>`}
+
+const MecDel=({k,id,on,del,setDel})=>del===k+id?html`<span class="inline-flex gap-2"><button class="text-bad underline" onClick=${()=>{on();setDel('')}}>Confirmar</button><button class="underline" onClick=${()=>setDel('')}>Cancelar</button></span>`:html`<button class="text-mute underline" onClick=${()=>setDel(k+id)}>Excluir</button>`;
+const mrm=(mut,arr,id)=>mut(n=>{n[arr]=(n[arr]||[]).filter(x=>x.id!==id)});
+const MEC_SUBS=[['cad','Cadastro'],['ponto','Ponto'],['atest','Atestados'],['folga','Folgas'],['ferr','Ferramentas'],['fer','Férias'],['termo','Termos'],['ana','Análise']];
+function MecCad({s,mut,st,setMd,msg,setMsg,del,setDel}){
+ const mecs=s.mecs||[];
+  const [q,setQ]=useState('');const [emp,setEmp]=useState('');const [sit,setSit]=useState('1');const [al,setAl]=useState('');
+  const nk=x=>String(x||'').toUpperCase();
+  const rows=mecs.filter(m=>(sit===''||(m.ativo!==false)===(sit==='1'))&&(!emp||m.empresa===emp)&&(!al||(al==='1')===!!m.aloj)&&(!q||(nk(m.nome)+nk(m.funcao)+nk(m.loc)+nk(m.orig)+nk(m.tel)).includes(nk(q))));
+  const act=mecs.filter(m=>m.ativo!==false);
+  const del2=m=>{if((s.mecTools||[]).some(t=>t.mec===m.id&&!t.back)){setMsg('Não dá para excluir '+m.nome+': há ferramentas em poder dele. Registre a devolução primeiro, ou marque o cadastro como desligado.');return}mut(n=>{n.mecs=(n.mecs||[]).filter(x=>x.id!==m.id);['mecDays','mecAtest','mecVac','mecTools','mecTerms'].forEach(k=>{n[k]=(n[k]||[]).filter(x=>x.mec!==m.id)})});setMsg('')};
+  return html`<div class="grid grid-cols-1 min-w-0 gap-4">
+   <div class="grid grid-cols-2 gap-3 lg:grid-cols-5"><${Kpi} l="Mecânicos ativos" v=${act.length}/><${Kpi} l="Alojados" v=${act.filter(m=>m.aloj).length}/><${Kpi} l="Com periculosidade" v=${act.filter(m=>m.per).length}/><${Kpi} l="Com insalubridade" v=${act.filter(m=>m.ins).length}/><${Kpi} l="Com CNH" v=${act.filter(m=>m.cnh).length}/></div>
+   <div class="flex flex-wrap items-end gap-2"><div class="w-full sm:w-72"><input type="search" class=${IN} value=${q} onChange=${e=>setQ(e.target.value)} placeholder="Buscar nome, função, local, cidade ou telefone" aria-label="Buscar mecânico" autoComplete="off"/></div>
+    <div class="w-52"><${Sel} v=${emp} on=${e=>setEmp(e.target.value)} opts=${[['','Todas as empresas'],...EMPRESAS.map(x=>[x,x])]}/></div>
+    <div class="w-40"><${Sel} v=${sit} on=${e=>setSit(e.target.value)} opts=${[['1','Ativos'],['0','Desligados'],['','Todos']]}/></div>
+    <div class="w-40"><${Sel} v=${al} on=${e=>setAl(e.target.value)} opts=${[['','Alojado: todos'],['1','Alojados'],['0','Não alojados']]}/></div>
+    <div class="sm:ml-auto"><${Btn} p=${1} on=${()=>setMd({k:'mec'})}>Novo mecânico<//></div></div>
+   ${msg&&html`<p class="text-sm text-bad" role="alert">${msg}</p>`}
+   ${mecs.length===0?html`<${Empty}>Nenhum mecânico cadastrado ainda. Use "Novo mecânico" para começar.<//>`:rows.length===0?html`<${Empty}>Nenhum resultado.<//>`:html`
+   <div class="overflow-x-auto rounded-lg border border-line bg-panel"><table class="tbl w-full text-sm whitespace-nowrap"><thead><tr class="text-left text-mute">${['Nome','Função','Empresa','Telefone','Localização','Admissão','Cidade de origem','Alojado','Adicionais','CNH','Situação',''].map((c,i)=>html`<th key=${i} class="px-3 py-2 font-medium">${c}</th>`)}</tr></thead><tbody>
+   ${rows.map(m=>{const c=cnhSt(m);return html`<tr key=${m.id} class="border-t border-line"><td class="px-3 py-2 font-semibold">${m.nome}</td><td class="px-3 py-2">${m.funcao}</td><td class="px-3 py-2">${m.empresa}</td><td class="px-3 py-2">${m.tel||'—'}</td><td class="px-3 py-2">${m.loc||'—'}</td><td class="px-3 py-2">${m.adm?fmtD(m.adm):'—'}</td><td class="px-3 py-2">${m.orig||'—'}</td><td class="px-3 py-2">${m.aloj?'Sim':'Não'}</td><td class="px-3 py-2">${[m.per&&'Periculosidade',m.ins&&'Insalubridade'].filter(Boolean).join(' + ')||'—'}</td><td class=${'px-3 py-2 '+(c?c.c:'text-mute')}>${c?c.t:'Não'}</td><td class="px-3 py-2">${m.ativo===false?html`<span class="text-mute">Desligado${m.desl?' em '+fmtD(m.desl):''}</span>`:html`<span class="text-ok">Ativo</span>`}</td><td class="px-3 py-2 space-x-3"><button class="underline" onClick=${()=>setMd({k:'mec',init:m})}>Editar</button><${MecDel} del=${del} setDel=${setDel} k="m" id=${m.id} on=${()=>del2(m)}/></td></tr>`})}</tbody></table></div>`}</div>`}
+function MecPonto({s,mut,st,setMd,msg,setMsg,del,setDel}){
+ const mecs=s.mecs||[];
+  const [d,setD]=useState(today());const [mes,setMes]=useState(today().slice(0,7));const [ok,setOk]=useState('');const [er,setEr]=useState('');
+  const act=mecAct(s).filter(m=>(!m.adm||m.adm<=d)&&(!m.desl||m.desl>=d));
+  const mk=()=>{const o={};act.forEach(m=>{const e=(s.mecDays||[]).find(x=>x.mec===m.id&&x.date===d);o[m.id]=e?{k:e.kind,hn:String(e.hn||''),he:String(e.he||'')}:{k:'',hn:'',he:''}});return o};
+  const [r,setR]=useState(mk);
+  useEffect(()=>{setR(mk());setOk('');setEr('')},[d,mecs.length]);
+  const up=(id,p)=>setR(x=>({...x,[id]:{...x[id],...p}}));
+  const save=()=>{setEr('');const bad=act.find(m=>{const x=r[m.id]||{};return x.k==='trab'&&(mnum(x.hn)<0||mnum(x.he)<0||mnum(x.hn)+mnum(x.he)>24)});if(bad)return setEr('Horas inválidas para '+bad.nome+': o total do dia não pode passar de 24 h.');
+   mut(n=>{const a=mm(n,'mecDays');act.forEach(m=>{const x=r[m.id]||{k:''};const i=a.findIndex(y=>y.mec===m.id&&y.date===d);if(!x.k){if(i>=0)a.splice(i,1);return}const e={mec:m.id,date:d,kind:x.k,hn:x.k==='trab'?mnum(x.hn):0,he:x.k==='trab'?mnum(x.he):0};if(i>=0)a[i]={...a[i],...e};else a.push({id:mid(a),...e})})});setOk('Ponto de '+fmtD(d)+' salvo.')};
+  const todos=()=>setR(x=>{const o={...x};act.forEach(m=>{const pk=st(m.id,d).k;if(!o[m.id].k&&pk!=='atest'&&pk!=='ferias')o[m.id]={k:'trab',hn:'8',he:''}});return o});
+  const nd=new Date(+mes.slice(0,4),+mes.slice(5),0).getDate();const days=Array.from({length:nd},(_,i)=>mes+'-'+String(i+1).padStart(2,'0'));
+  const mrows=mecs.filter(m=>(m.ativo!==false||days.some(x=>st(m.id,x).k!=='nl'))&&(!m.adm||m.adm<=days[nd-1]));
+  return html`<div class="grid grid-cols-1 min-w-0 gap-5">
+   <div class="min-w-0 rounded-lg border border-line bg-panel p-4"><h3 class="font-head text-xl font-semibold">Lançar o ponto do dia</h3>
+    <div class="mt-2 flex flex-wrap items-end gap-2"><div class="w-44"><${Fld} l="Data"><${DateIn} v=${d} on=${e=>setD(e.target.value)}/><//></div><${Btn} on=${todos}>Marcar todos como trabalhado (8 h)<//><${Btn} p=${1} on=${save}>Salvar o dia<//></div>
+    ${act.length===0?html`<div class="mt-3"><${Empty}>Nenhum mecânico ativo nesta data. Cadastre na aba Cadastro.<//></div>`:html`<div class="mt-3 overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left text-mute"><th class="px-2 py-1 font-medium">Mecânico</th><th class="px-2 py-1 font-medium">Situação</th><th class="px-2 py-1 font-medium">Horas normais</th><th class="px-2 py-1 font-medium">Horas extras</th><th class="px-2 py-1 font-medium"></th></tr></thead><tbody>
+     ${act.map(m=>{const x=r[m.id]||{k:'',hn:'',he:''};const pk=st(m.id,d).k,pr=pk==='atest'||pk==='ferias'?pk:'';return html`<tr key=${m.id} class="border-t border-line align-middle"><td class="px-2 py-1 font-medium whitespace-nowrap">${m.nome}<div class="text-xs text-mute">${m.funcao}</div></td><td class="px-2 py-1 w-52"><${Sel} v=${x.k} dis=${!!pr} on=${e=>up(m.id,{k:e.target.value,hn:e.target.value==='trab'&&!x.hn?'8':x.hn})} opts=${MKD}/></td><td class="px-2 py-1 w-32"><${Inp} type="number" step="0.5" v=${x.hn} on=${e=>up(m.id,{hn:e.target.value})}/></td><td class="px-2 py-1 w-32"><${Inp} type="number" step="0.5" v=${x.he} on=${e=>up(m.id,{he:e.target.value})}/></td><td class="px-2 py-1 text-xs text-mute">${pr==='atest'?'Em atestado: o período prevalece':pr==='ferias'?'Em férias: o período prevalece':''}</td></tr>`})}</tbody></table></div>`}
+    ${er&&html`<p class="mt-2 text-sm text-bad" role="alert">${er}</p>`}${ok&&mecMsgOk(ok)}</div>
+   <div class="min-w-0 rounded-lg border border-line bg-panel p-4"><div class="flex flex-wrap items-end gap-2"><h3 class="font-head text-xl font-semibold mr-auto">Mapa do mês</h3><div class="w-44"><${DateIn} v=${mes+'-01'} on=${e=>e.target.value&&setMes(e.target.value.slice(0,7))}/></div></div>
+    <p class="text-sm text-mute">Clique em um dia para lançar ou corrigir. ${Object.keys(MST).map(k=>MST[k][0]+' = '+MST[k][1]).join(' · ')}.</p>
+    ${mrows.length===0?html`<div class="mt-2"><${Empty}>Nenhum mecânico para mostrar.<//></div>`:html`<div class="mt-2 overflow-x-auto"><table class="text-xs"><thead><tr><th class="sticky left-0 bg-panel px-2 py-1 text-left font-medium text-mute">Mecânico</th>${days.map(x=>{const w=new Date(x+'T12:00:00').getDay();return html`<th key=${x} class=${'px-0 py-1 w-7 min-w-[1.75rem] font-medium '+(w===0||w===6?'text-ink':'text-mute')}>${x.slice(8)}</th>`})}</tr></thead><tbody>
+     ${mrows.map(m=>html`<tr key=${m.id}><td class="sticky left-0 bg-panel px-2 py-0.5 whitespace-nowrap font-medium">${m.nome}</td>${days.map(x=>{const v=st(m.id,x);const off=(m.adm&&x<m.adm)||(m.desl&&x>m.desl);return html`<td key=${x} class="p-0.5"><button type="button" disabled=${off} title=${fmtD(x)+': '+MST[v.k][1]+(v.k==='trab'?' ('+hh(v.hn+v.he)+' h)':'')} onClick=${()=>setMd({k:'day',mec:m.id,date:x})} class="h-6 w-6 rounded text-[11px] font-medium" style=${off?{opacity:.2}:mcell(v.k)}>${off?'':MST[v.k][0]}</button></td>`})}</tr>`)}</tbody></table></div>`}</div></div>`}
+function MecAtest({s,mut,st,setMd,msg,setMsg,del,setDel}){
+ const mecs=s.mecs||[];
+  const [pm,setPm]=useState('');
+  const rows=[...(s.mecAtest||[])].filter(x=>!pm||x.mec===+pm).sort((a,b)=>b.from.localeCompare(a.from));
+  const tot=rows.reduce((a,x)=>a+dDiff(x.from,x.to)+1,0);
+  const por=mecs.map(m=>({m,d:(s.mecAtest||[]).filter(x=>x.mec===m.id).reduce((a,x)=>a+dDiff(x.from,x.to)+1,0),n:(s.mecAtest||[]).filter(x=>x.mec===m.id).length})).filter(x=>x.n>0);
+  return html`<div class="grid grid-cols-1 min-w-0 gap-4"><div class="flex flex-wrap items-end gap-2"><div class="w-64"><${Sel} v=${pm} on=${e=>setPm(e.target.value)} opts=${[['','Todos os mecânicos'],...mecs.map(m=>[String(m.id),m.nome])]}/></div><div class="sm:ml-auto"><${Btn} p=${1} on=${()=>setMd({k:'atest'})}>Registrar atestado<//></div></div>
+   <div class="grid grid-cols-2 gap-3 lg:grid-cols-4"><${Kpi} l="Atestados" v=${rows.length}/><${Kpi} l="Dias de atestado" v=${tot}/>${por.sort((a,b)=>b.d-a.d).slice(0,2).map(x=>html`<${Kpi} key=${x.m.id} l=${x.m.nome} v=${x.d+(x.d===1?' dia':' dias')} sub=${x.n+(x.n===1?' atestado':' atestados')}/>`)}</div>
+   ${rows.length===0?html`<${Empty}>Nenhum atestado registrado.<//>`:html`<div class="overflow-x-auto rounded-lg border border-line bg-panel"><table class="tbl w-full text-sm whitespace-nowrap"><thead><tr class="text-left text-mute">${['Mecânico','De','Até','Dias','Observação',''].map((c,i)=>html`<th key=${i} class="px-3 py-2 font-medium">${c}</th>`)}</tr></thead><tbody>
+    ${rows.map(x=>html`<tr key=${x.id} class="border-t border-line"><td class="px-3 py-2 font-semibold">${mecNm(s,x.mec)}</td><td class="px-3 py-2">${fmtD(x.from)}</td><td class="px-3 py-2">${fmtD(x.to)}</td><td class="px-3 py-2 tabular-nums">${dDiff(x.from,x.to)+1}</td><td class="px-3 py-2">${x.note||'—'}</td><td class="px-3 py-2 space-x-3"><button class="underline" onClick=${()=>setMd({k:'atest',init:x})}>Editar</button><${MecDel} del=${del} setDel=${setDel} k="a" id=${x.id} on=${()=>mrm(mut,'mecAtest',x.id)}/></td></tr>`)}</tbody></table></div>`}</div>`}
+function MecFolga({s,mut,st,setMd,msg,setMsg,del,setDel}){
+ const mecs=s.mecs||[];
+  const lim=today();const mesAtual=lim.slice(0,7),ano=lim.slice(0,4);const mx=(s.mecCfg&&s.mecCfg.folgaMax)||'';
+  const info=mecAct(s).map(m=>{const fs=(s.mecDays||[]).filter(x=>x.mec===m.id&&x.kind==='folga').map(x=>x.date).sort();const ult=fs.length?fs[fs.length-1]:'';let seq=0;for(let d=lim;seq<400;d=dAdd(d,-1)){const k=st(m.id,d).k;if(k==='trab')seq++;else if(k==='nl'&&d===lim)continue;else break}
+   return {m,ult,seq,mes:fs.filter(x=>x.startsWith(mesAtual)).length,ano:fs.filter(x=>x.startsWith(ano)).length}});
+  const rec=(s.mecDays||[]).filter(x=>x.kind==='folga').sort((a,b)=>b.date.localeCompare(a.date)).slice(0,40);
+  return html`<div class="grid grid-cols-1 min-w-0 gap-4"><div class="flex flex-wrap items-end gap-2"><div class="w-72"><${Fld} l="Destacar quem passar de quantos dias seguidos sem folga (opcional)"><${Inp} type="number" step="1" v=${mx} on=${e=>{const v=e.target.value;mut(n=>{n.mecCfg=n.mecCfg||{};n.mecCfg.folgaMax=v})}}/><//></div></div>
+   ${info.length===0?html`<${Empty}>Nenhum mecânico ativo.<//>`:html`<div class="overflow-x-auto rounded-lg border border-line bg-panel"><table class="tbl w-full text-sm whitespace-nowrap"><thead><tr class="text-left text-mute">${['Mecânico','Última folga','Dias desde a última folga','Dias seguidos trabalhando','Folgas no mês','Folgas no ano',''].map((c,i)=>html`<th key=${i} class="px-3 py-2 font-medium">${c}</th>`)}</tr></thead><tbody>
+    ${info.map(x=>{const hot=mx&&x.seq>=+mx;return html`<tr key=${x.m.id} class="border-t border-line"><td class="px-3 py-2 font-semibold">${x.m.nome}</td><td class="px-3 py-2">${x.ult?fmtD(x.ult):'Nenhuma lançada'}</td><td class="px-3 py-2 tabular-nums">${x.ult?dDiff(x.ult,lim):'—'}</td><td class="px-3 py-2 tabular-nums" style=${{color:hot?'var(--bad)':'',fontWeight:hot?600:400}}>${x.seq}${hot?' (acima do limite)':''}</td><td class="px-3 py-2 tabular-nums">${x.mes}</td><td class="px-3 py-2 tabular-nums">${x.ano}</td><td class="px-3 py-2"><button class="underline" onClick=${()=>setMd({k:'day',mec:x.m.id,date:today(),kind:'folga'})}>Lançar folga</button></td></tr>`})}</tbody></table></div>`}
+   <h3 class="font-head text-xl font-semibold">Últimas folgas lançadas</h3>
+   ${rec.length===0?html`<${Empty}>Nenhuma folga lançada ainda. Lance no Ponto do dia (situação "Folga") ou aqui, em "Lançar folga".<//>`:html`<div class="overflow-x-auto rounded-lg border border-line bg-panel"><table class="tbl w-full text-sm whitespace-nowrap"><tbody>${rec.map(x=>html`<tr key=${x.id} class="border-t border-line first:border-t-0"><td class="px-3 py-2">${fmtD(x.date)}</td><td class="px-3 py-2 font-semibold">${mecNm(s,x.mec)}</td><td class="px-3 py-2 text-mute">${x.note||''}</td><td class="px-3 py-2"><${MecDel} del=${del} setDel=${setDel} k="f" id=${x.id} on=${()=>mrm(mut,'mecDays',x.id)}/></td></tr>`)}</tbody></table></div>`}</div>`}
+function MecFerr({s,mut,st,setMd,msg,setMsg,del,setDel}){
+ const mecs=s.mecs||[];
+  const [pm,setPm]=useState('');const [ss,setSs]=useState('com');const [q,setQ]=useState('');
+  const all=s.mecTools||[];
+  const rows=[...all].filter(x=>(!pm||x.mec===+pm)&&(ss===''||(ss==='com')===!x.back)&&(!q||(x.name+(x.code||'')).toUpperCase().includes(q.toUpperCase()))).sort((a,b)=>mecNm(s,a.mec).localeCompare(mecNm(s,b.mec),'pt-BR')||a.name.localeCompare(b.name,'pt-BR'));
+  const em=all.filter(x=>!x.back);
+  return html`<div class="grid grid-cols-1 min-w-0 gap-4"><div class="flex flex-wrap items-end gap-2"><div class="w-60"><${Sel} v=${pm} on=${e=>setPm(e.target.value)} opts=${[['','Todos os mecânicos'],...mecs.map(m=>[String(m.id),m.nome])]}/></div><div class="w-44"><${Sel} v=${ss} on=${e=>setSs(e.target.value)} opts=${[['com','Em poder do mecânico'],['dev','Devolvidas'],['','Todas']]}/></div><div class="w-full sm:w-56"><input type="search" class=${IN} value=${q} onChange=${e=>setQ(e.target.value)} placeholder="Buscar ferramenta ou código" aria-label="Buscar ferramenta" autoComplete="off"/></div><div class="sm:ml-auto"><${Btn} p=${1} on=${()=>setMd({k:'tool',mec:pm||undefined})}>Entregar ferramenta<//></div></div>
+   <div class="grid grid-cols-2 gap-3 lg:grid-cols-4"><${Kpi} l="Itens em poder dos mecânicos" v=${em.reduce((a,x)=>a+x.qty,0)} sub=${em.length+' lançamentos'}/><${Kpi} l="Mecânicos com ferramentas" v=${new Set(em.map(x=>x.mec)).size}/></div>
+   ${rows.length===0?html`<${Empty}>Nenhuma ferramenta neste filtro.<//>`:html`<div class="overflow-x-auto rounded-lg border border-line bg-panel"><table class="tbl w-full text-sm whitespace-nowrap"><thead><tr class="text-left text-mute">${['Mecânico','Ferramenta','Código','Qtd.','Entrega','Situação','Observação',''].map((c,i)=>html`<th key=${i} class="px-3 py-2 font-medium">${c}</th>`)}</tr></thead><tbody>
+    ${rows.map(x=>html`<tr key=${x.id} class="border-t border-line"><td class="px-3 py-2 font-semibold">${mecNm(s,x.mec)}</td><td class="px-3 py-2">${x.name}</td><td class="px-3 py-2">${x.code||'—'}</td><td class="px-3 py-2 tabular-nums">${x.qty}</td><td class="px-3 py-2">${fmtD(x.date)}</td><td class="px-3 py-2">${x.back?html`<span class="text-mute">Devolvida em ${fmtD(x.back)}</span>`:html`<span class="text-warn">Com o mecânico</span>`}</td><td class="px-3 py-2">${x.note||'—'}</td><td class="px-3 py-2 space-x-3">${!x.back&&html`<button class="underline" onClick=${()=>setMd({k:'ret',tool:x})}>Devolver</button>`}<button class="underline" onClick=${()=>setMd({k:'tool',init:x})}>Editar</button><${MecDel} del=${del} setDel=${setDel} k="t" id=${x.id} on=${()=>mrm(mut,'mecTools',x.id)}/></td></tr>`)}</tbody></table></div>`}</div>`}
+function MecFer({s,mut,st,setMd,msg,setMsg,del,setDel}){
+ const mecs=s.mecs||[];
+  const [ano,setAno]=useState(today().slice(0,4));
+  const vs=[...(s.mecVac||[])].sort((a,b)=>b.from.localeCompare(a.from));
+  const a0=ano+'-01-01',a1=ano+'-12-31',tot=dDiff(a0,a1)+1;
+  const linhas=mecs.filter(m=>m.ativo!==false||(s.mecVac||[]).some(v=>v.mec===m.id&&v.from<=a1&&v.to>=a0));
+  const MS=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+  return html`<div class="grid grid-cols-1 min-w-0 gap-4"><div class="flex flex-wrap items-end gap-2"><div class="w-32"><${Fld} l="Ano"><${Inp} type="number" step="1" v=${ano} on=${e=>setAno(e.target.value)}/><//></div><div class="sm:ml-auto"><${Btn} p=${1} on=${()=>setMd({k:'vac'})}>Lançar férias<//></div></div>
+   <div class="min-w-0 rounded-lg border border-line bg-panel p-4"><h3 class="font-head text-xl font-semibold">Mapa de férias de ${ano}</h3>
+    ${linhas.length===0?html`<div class="mt-2"><${Empty}>Nenhum mecânico.<//></div>`:html`<div class="mt-3 overflow-x-auto"><div style=${{minWidth:'640px'}}><div class="flex"><div class="w-44 shrink-0"></div><div class="relative h-5 grow">${MS.map((n,i)=>html`<div key=${n} class="absolute text-xs text-mute" style=${{left:dDiff(a0,ano+'-'+String(i+1).padStart(2,'0')+'-01')/tot*100+'%'}}>${n}</div>`)}</div></div>
+     ${linhas.map(m=>html`<div key=${m.id} class="flex items-center border-t border-line"><div class="w-44 shrink-0 truncate py-2 pr-2 text-sm" title=${m.nome}>${m.nome}</div><div class="relative h-7 grow" style=${{background:'repeating-linear-gradient(90deg,transparent 0,transparent calc(8.333% - 1px),var(--line) calc(8.333% - 1px),var(--line) 8.333%)'}}>${(s.mecVac||[]).filter(v=>v.mec===m.id&&v.from<=a1&&v.to>=a0).map(v=>{const f=v.from<a0?a0:v.from,t=v.to>a1?a1:v.to;return html`<div key=${v.id} title=${fmtD(v.from)+' a '+fmtD(v.to)+(v.note?' · '+v.note:'')} class="absolute top-1 h-5 rounded text-[10px] leading-5 text-center overflow-hidden" style=${{left:dDiff(a0,f)/tot*100+'%',width:Math.max((dDiff(f,t)+1)/tot*100,0.8)+'%',background:'var(--accent)',color:'var(--onaccent)'}}>${dDiff(v.from,v.to)+1} d</div>`})}</div></div>`)}</div></div>`}</div>
+   <h3 class="font-head text-xl font-semibold">Períodos lançados</h3>
+   ${vs.length===0?html`<${Empty}>Nenhuma férias lançada. Quando você me enviar o mapa de férias, eu lanço os períodos aqui.<//>`:html`<div class="overflow-x-auto rounded-lg border border-line bg-panel"><table class="tbl w-full text-sm whitespace-nowrap"><thead><tr class="text-left text-mute">${['Mecânico','Início','Fim','Dias','Observação',''].map((c,i)=>html`<th key=${i} class="px-3 py-2 font-medium">${c}</th>`)}</tr></thead><tbody>${vs.map(x=>html`<tr key=${x.id} class="border-t border-line"><td class="px-3 py-2 font-semibold">${mecNm(s,x.mec)}</td><td class="px-3 py-2">${fmtD(x.from)}</td><td class="px-3 py-2">${fmtD(x.to)}</td><td class="px-3 py-2 tabular-nums">${dDiff(x.from,x.to)+1}</td><td class="px-3 py-2">${x.note||'—'}</td><td class="px-3 py-2 space-x-3"><button class="underline" onClick=${()=>setMd({k:'vac',init:x})}>Editar</button><${MecDel} del=${del} setDel=${setDel} k="v" id=${x.id} on=${()=>mrm(mut,'mecVac',x.id)}/></td></tr>`)}</tbody></table></div>`}</div>`}
+function MecTermo({s,mut,st,setMd,msg,setMsg,del,setDel}){
+ const mecs=s.mecs||[];
+  const ts=[...(s.mecTerms||[])].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+  const reim=t=>{const m=mecOf(s,t.mec);if(!m)return;const ok=openDoc(termoDoc(s.mecTpl||MEC_TPL,m,t.date,t.items));setMsg(ok?'':'O navegador bloqueou a nova aba. Libere pop-ups para este site e tente de novo.')};
+  return html`<div class="grid grid-cols-1 min-w-0 gap-4"><div class="flex flex-wrap items-center gap-2"><p class="text-sm text-mute grow">O termo lista as ferramentas que estão com o mecânico. Hoje ele usa um texto provisório: quando você me enviar o seu modelo, eu troco.</p><${Btn} on=${()=>setMd({k:'tpl'})}>Editar texto do termo<//><${Btn} p=${1} on=${()=>setMd({k:'termo'})}>Gerar termo<//></div>
+   ${msg&&html`<p class="text-sm text-bad" role="alert">${msg}</p>`}
+   ${ts.length===0?html`<${Empty}>Nenhum termo emitido ainda.<//>`:html`<div class="overflow-x-auto rounded-lg border border-line bg-panel"><table class="tbl w-full text-sm whitespace-nowrap"><thead><tr class="text-left text-mute">${['Data','Mecânico','Ferramentas','',''].map((c,i)=>html`<th key=${i} class="px-3 py-2 font-medium">${c}</th>`)}</tr></thead><tbody>${ts.map(t=>html`<tr key=${t.id} class="border-t border-line"><td class="px-3 py-2">${fmtD(t.date)}</td><td class="px-3 py-2 font-semibold">${mecNm(s,t.mec)}</td><td class="px-3 py-2">${t.items.length} ${t.items.length===1?'item':'itens'}: ${t.items.map(i=>i.name).join(', ').slice(0,70)}</td><td class="px-3 py-2"><button class="underline" onClick=${()=>reim(t)}>Reimprimir</button></td><td class="px-3 py-2"><${MecDel} del=${del} setDel=${setDel} k="r" id=${t.id} on=${()=>mrm(mut,'mecTerms',t.id)}/></td></tr>`)}</tbody></table></div>`}</div>`}
+function Mecanicos({s,mut}){
+ const [sub,setSub]=useState('cad');const [md,setMd]=useState(null);const [del,setDel]=useState('');const [msg,setMsg]=useState('');
+ const close=()=>setMd(null);
+ const st=useMemo(()=>mecIdx(s),[s.mecDays,s.mecAtest,s.mecVac]);
+ const subs=MEC_SUBS;
+ const Body={cad:MecCad,ponto:MecPonto,atest:MecAtest,folga:MecFolga,ferr:MecFerr,fer:MecFer,termo:MecTermo}[sub];
+ const T={mec:'Cadastro de mecânico',day:'Ponto do dia',atest:'Atestado',vac:'Férias',tool:'Ferramenta',ret:'Devolver ferramenta',tpl:'Texto do termo de responsabilidade',termo:'Gerar termo de responsabilidade'};
+ return html`<div class="grid grid-cols-1 min-w-0 gap-4">
+  <nav class="flex flex-wrap gap-2" aria-label="Mecânicos">${subs.map(x=>html`<button key=${x[0]} onClick=${()=>{setSub(x[0]);setMsg('');setDel('')}} aria-current=${sub===x[0]?'page':undefined} class=${'rounded-md px-3 py-1.5 text-sm font-medium '+(sub===x[0]?'bg-accent text-onaccent':'border border-line text-ink')}>${x[1]}</button>`)}</nav>
+  ${sub==='ana'?html`<${MecAnalise} s=${s} st=${st}/>`:html`<${Body} key=${sub} s=${s} mut=${mut} st=${st} setMd=${setMd} msg=${msg} setMsg=${setMsg} del=${del} setDel=${setDel}/>`}
+  ${md&&html`<${Modal} title=${T[md.k]} close=${close} wide=${md.k==='termo'||md.k==='tpl'||md.k==='mec'}>
+   ${md.k==='mec'&&html`<${MecForm} s=${s} mut=${mut} close=${close} init=${md.init}/>`}
+   ${md.k==='day'&&html`<${DayOne} s=${s} mut=${mut} close=${close} mec=${md.mec} date=${md.date} kind=${md.kind}/>`}
+   ${md.k==='atest'&&html`<${AtestForm} s=${s} mut=${mut} close=${close} init=${md.init}/>`}
+   ${md.k==='vac'&&html`<${VacForm} s=${s} mut=${mut} close=${close} init=${md.init}/>`}
+   ${md.k==='tool'&&html`<${ToolForm} s=${s} mut=${mut} close=${close} init=${md.init} mec=${md.mec}/>`}
+   ${md.k==='ret'&&html`<${RetForm} s=${s} mut=${mut} close=${close} tool=${md.tool}/>`}
+   ${md.k==='tpl'&&html`<${TplForm} s=${s} mut=${mut} close=${close}/>`}
+   ${md.k==='termo'&&html`<${TermoForm} s=${s} mut=${mut} close=${close} mec=${md.mec}/>`}
+  <//>`}</div>`}
+
 function BackTop(){
  const [on,setOn]=useState(false);
  useEffect(()=>{const f=()=>setOn((window.scrollY||document.documentElement.scrollTop||0)>300);f();window.addEventListener('scroll',f,{passive:true});return()=>window.removeEventListener('scroll',f)},[]);
@@ -1950,8 +2253,8 @@ function App({init,sync,remote}={}){
  const close=()=>setM(null);
  const exportBk=async()=>{try{await dl.save({filename:'backup-frota-'+today()+'.json',data:new Blob([JSON.stringify({app:'controle-pneus',versao:1,dados:s})],{type:'application/json'})});setBmsg('Backup salvo.')}catch(e){setBmsg(e&&e.code==='declined'?'Download cancelado.':'Não foi possível salvar o backup.')}};
  const pickBk=e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(String(r.result)),d=j&&j.dados?j.dados:j;if(!d||!Array.isArray(d.vehicles)||!Array.isArray(d.tires))throw 0;setBk({d,name:f.name,v:d.vehicles.length,t:d.tires.length});setBmsg('')}catch(x){setBk(null);setBmsg('Arquivo inválido: use um backup gerado por este sistema.')}};r.onerror=()=>setBmsg('Não foi possível ler o arquivo.');r.readAsText(f)};
- const tabs=[['painel','Painel','grid'],['pneus','Pneus','tire'],['frota','Frota','truck'],['aplic','Aplicação','axle'],['hist','Histórico','clock'],['fuel','Abastecimentos','fuel'],['serv','Serviços','wrench'],['docs','Documentos','docs'],['bi','Análises','chart'],['obras','Centros de custo','building'],['rel','Relatórios','chart'],...(sync&&sync.role==='administrador'?[['usr','Usuários','users']]:[])];
- const subs={usr:'Quem acessa o sistema e o que cada perfil pode fazer',docs:'CIV e CIPP: datas executadas, vencimentos e alertas no card do veículo',bi:'Painel de análises com filtros: gastos, abastecimentos, consumo e serviços',painel:'Visão geral da frota',pneus:'Cadastro e situação de cada pneu',frota:'Veículos e equipamentos: posições, km e horímetro',aplic:'Eixos do veículo e substituição de pneus',hist:'Trocas, rodízios e registros anteriores',fuel:'Abastecimentos, km atualizado e média percorrida por veículo',serv:'Alinhamento, balanceamento, rodízio e manutenção por veículo',obras:'Obras: aloque veículos e equipamentos, transfira e emita custos por obra',rel:'Trocas, custos e valores dos pneus em gráficos'};
+ const tabs=[['painel','Painel','grid'],['pneus','Pneus','tire'],['frota','Frota','truck'],['aplic','Aplicação','axle'],['hist','Histórico','clock'],['fuel','Abastecimentos','fuel'],['serv','Serviços','wrench'],['docs','Documentos','docs'],['bi','Análises','chart'],['obras','Centros de custo','building'],['mec','Mecânicos','users'],['rel','Relatórios','chart'],...(sync&&sync.role==='administrador'?[['usr','Usuários','users']]:[])];
+ const subs={usr:'Quem acessa o sistema e o que cada perfil pode fazer',mec:'Cadastro, ponto diário, atestados, folgas, ferramentas, férias, termos e análise de assiduidade',docs:'CIV e CIPP: datas executadas, vencimentos e alertas no card do veículo',bi:'Painel de análises com filtros: gastos, abastecimentos, consumo e serviços',painel:'Visão geral da frota',pneus:'Cadastro e situação de cada pneu',frota:'Veículos e equipamentos: posições, km e horímetro',aplic:'Eixos do veículo e substituição de pneus',hist:'Trocas, rodízios e registros anteriores',fuel:'Abastecimentos, km atualizado e média percorrida por veículo',serv:'Alinhamento, balanceamento, rodízio e manutenção por veículo',obras:'Obras: aloque veículos e equipamentos, transfira e emita custos por obra',rel:'Trocas, custos e valores dos pneus em gráficos'};
  const cur=tabs.find(t=>t[0]===tab);
  const al=alertsOf(s).length;
  useEffect(()=>{try{if(desk&&desk.app&&desk.app.dock)desk.app.dock.setBadge(al?String(al):'').catch(()=>{})}catch(e){}},[desk,al]);
@@ -1982,6 +2285,7 @@ function App({init,sync,remote}={}){
     ${tab==='docs'&&html`<${Documentos} s=${s} mut=${mut} setM=${setMg}/>`}
     ${tab==='bi'&&html`<${Boundary} key=${'bi'}><${Analise} s=${s}/><//>`}
     ${tab==='obras'&&html`<${Obras} s=${s} mut=${mut}/>`}
+    ${tab==='mec'&&html`<${Boundary} key=${'mec'}><${Mecanicos} s=${s} mut=${mut}/><//>`}
     ${tab==='rel'&&html`<${Relatorios} s=${s}/>`}
     ${tab==='usr'&&adm&&sync&&html`<${Usuarios} sb=${sync.sb} me=${sync.email}/>`}
     <footer class="mt-10 text-xs text-mute">${sync?'Dados salvos no Supabase e compartilhados com os usuários autorizados.':'Dados salvos neste navegador.'} ${dl&&html`<button class="underline mr-3" onClick=${exportBk}>Exportar backup</button>`}${adm&&html`<label class="underline cursor-pointer mr-3">Importar backup<input type="file" accept=".json,application/json" class="sr-only" onChange=${pickBk}/></label>`}${bmsg&&html`<span class="mr-3" role="status">${bmsg}</span>`}${bk&&html`<span class="mr-3">Substituir todos os dados atuais por ${bk.name} (${bk.v} veículos, ${bk.t} pneus)? <button class="underline text-bad" onClick=${()=>{setS(migrate(JSON.parse(JSON.stringify(bk.d))));setBk(null);setBmsg('Backup importado.')}}>Sim, substituir</button> <button class="underline" onClick=${()=>setBk(null)}>Cancelar</button></span>`}${!adm?'':conf?html`${sync?'Apagar os dados de TODOS os usuários?':'Apagar todos os pneus, veículos e histórico?'} <button class="underline text-bad" onClick=${()=>{setS(fresh());setConf(false)}}>Sim, apagar tudo</button> <button class="underline" onClick=${()=>setConf(false)}>Cancelar</button>`:html`<button class="underline" onClick=${()=>setConf(true)}>Apagar todos os dados</button>`}</footer>
