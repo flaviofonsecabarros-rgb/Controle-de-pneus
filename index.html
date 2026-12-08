@@ -1953,20 +1953,51 @@ function TermoForm({s,mut,close,mec}){
  const [id,setId]=useState(String(mec||(mecAct(s)[0]||{}).id||''));
  const m=mecOf(s,+id);
  const em=(s.mecTools||[]).filter(t=>t.mec===+id&&!t.back);
- const [sel,setSel]=useState(null);const [date,setDate]=useState(today());const [msg,setMsg]=useState('');
- useEffect(()=>{setSel(null)},[id]);
+ const [sel,setSel]=useState(null);const [date,setDate]=useState(today());const [msg,setMsg]=useState('');const [err,setErr]=useState('');const [extra,setExtra]=useState('');const [pri,setPri]=useState(false);
+ useEffect(()=>{setSel(null);setMsg('');setErr('')},[id]);
  const ch=sel||em.map(t=>t.id);
  const tools=em.filter(t=>ch.includes(t.id));
- const doc=m&&tools.length?termoDoc(s.mecTpl||MEC_TPL,m,date,tools):'';
- const reg=()=>{mut(n=>{const a=mm(n,'mecTerms');a.push({id:mid(a),mec:+id,date,items:tools.map(t=>({name:t.name,code:t.code||'',qty:t.qty}))})});const ok=openDoc(doc);setMsg(ok?'Termo registrado e aberto em nova aba. Use "Imprimir / salvar em PDF".':'Termo registrado. O navegador bloqueou a nova aba: use "Reimprimir" na lista de termos.')};
+ const outros=extra.split('\n').map(x=>x.trim().toUpperCase()).filter(Boolean).map(x=>({name:x,code:'',qty:1}));
+ const itens=[...tools.map(t=>({name:t.name,code:t.code||'',qty:t.qty})),...outros];
+ const doc=m&&itens.length?termoDoc(s.mecTpl||MEC_TPL,m,date,itens):'';
+ const reg=print=>{setMsg('');setErr('');
+  if(!m)return setErr('Escolha o mecânico.');
+  if(!date)return setErr('Informe a data do termo.');
+  if(!itens.length)return setErr('Marque pelo menos uma ferramenta ou escreva um item em "Outros itens" para registrar o termo.');
+  mut(n=>{const a=mm(n,'mecTerms');a.push({id:mid(a),mec:+id,date,items:itens})});
+  if(print){const ok=openDoc(doc);setMsg(ok?'Termo registrado na ficha de '+m.nome+' e aberto em nova aba. Use "Imprimir / salvar em PDF".':'Termo registrado na ficha de '+m.nome+'. O navegador bloqueou a nova aba: use "Reimprimir" na lista de termos.')}
+  else setMsg('Termo registrado na ficha de '+m.nome+'.');setExtra('')};
  return html`<div class="grid gap-3 sm:grid-cols-2">
   <${Fld} l="Mecânico"><${Sel} v=${id} on=${e=>setId(e.target.value)} opts=${(s.mecs||[]).map(x=>[String(x.id),x.nome])}/><//>
   <${Fld} l="Data do termo"><${DateIn} v=${date} on=${e=>setDate(e.target.value)}/><//></div>
   <div class="mt-3 text-sm"><div class="text-mute">Ferramentas que estão com ele (marque as que entram neste termo)</div>
-   ${em.length===0?html`<p class="mt-1 rounded-md border border-dashed border-line p-3 text-mute">Este mecânico não tem ferramentas em seu poder. Entregue ferramentas na aba Ferramentas primeiro.</p>`:html`<div class="mt-1 grid gap-1">${em.map(t=>html`<label key=${t.id} class="flex items-center gap-2 rounded-md border border-line px-3 py-1.5"><input type="checkbox" checked=${ch.includes(t.id)} onChange=${e=>setSel(e.target.checked?[...ch,t.id]:ch.filter(x=>x!==t.id))}/><span class="grow">${t.name}${t.code?' · '+t.code:''}</span><span class="text-mute">${t.qty} un.</span></label>`)}</div>`}</div>
-  ${doc&&html`<iframe title="Prévia do termo" class="mt-3 h-72 w-full rounded-md border border-line bg-white" srcDoc=${doc}></iframe>`}
-  ${msg&&html`<p class="mt-2 text-sm text-ok" role="status">${msg}</p>`}
-  <div class="mt-5 flex justify-end gap-2"><${Btn} on=${close}>Fechar<//><button type="button" disabled=${!doc} onClick=${reg} class=${'rounded-md bg-accent px-4 py-2 font-medium text-onaccent '+(doc?'':'opacity-50')}>Registrar e imprimir<//></div>`}
+   ${em.length===0?html`<p class="mt-1 rounded-md border border-dashed border-line p-3 text-mute">Este mecânico não tem ferramentas lançadas em seu poder. Você pode escrever os itens abaixo, em "Outros itens".</p>`:html`<div class="mt-1 grid gap-1">${em.map(t=>html`<label key=${t.id} class="flex items-center gap-2 rounded-md border border-line px-3 py-1.5"><input type="checkbox" checked=${ch.includes(t.id)} onChange=${e=>setSel(e.target.checked?[...ch,t.id]:ch.filter(x=>x!==t.id))}/><span class="grow">${t.name}${t.code?' · '+t.code:''}</span><span class="text-mute">${t.qty} un.</span></label>`)}</div>`}</div>
+  <div class="mt-3"><${Fld} l="Outros itens (um por linha, opcional)"><textarea class=${IN+' h-20 text-sm uppercase'} value=${extra} onChange=${e=>setExtra(e.target.value)} placeholder="Ex.: UNIFORME COMPLETO"></textarea><//></div>
+  ${doc&&html`<button type="button" class="mt-2 text-sm underline" onClick=${()=>setPri(x=>!x)}>${pri?'Ocultar':'Ver'} prévia do termo</button>`}
+  ${doc&&pri&&html`<iframe title="Prévia do termo" class="mt-2 h-72 w-full rounded-md border border-line bg-white" srcDoc=${doc}></iframe>`}
+  ${err&&html`<p class="mt-3 text-sm text-bad" role="alert">${err}</p>`}
+  ${msg&&html`<p class="mt-3 text-sm text-ok" role="status">${msg}</p>`}
+  <div class="mt-5 flex flex-wrap justify-end gap-2"><${Btn} on=${close}>Fechar<//><${Btn} on=${()=>reg(false)}>Só registrar<//><${Btn} p=${1} on=${()=>reg(true)}>Registrar e imprimir<//></div>`}
+
+function MecFicha({s,mut,close,mec,reim,novo}){
+ const m=mecOf(s,mec);const [del,setDel]=useState('');
+ if(!m)return html`<p>Cadastro não encontrado.</p>`;
+ const ts=[...(s.mecTerms||[])].filter(x=>x.mec===mec).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+ const tf=(s.mecTools||[]).filter(x=>x.mec===mec&&!x.back);
+ const at=(s.mecAtest||[]).filter(x=>x.mec===mec).sort((a,b)=>b.from.localeCompare(a.from));
+ const fe=(s.mecVac||[]).filter(x=>x.mec===mec).sort((a,b)=>b.from.localeCompare(a.from));
+ const H=t=>html`<h3 class="mt-4 mb-1 font-head text-lg font-semibold">${t}</h3>`;
+ const E=t=>html`<p class="rounded-md border border-dashed border-line p-2 text-sm text-mute">${t}</p>`;
+ return html`<p class="text-sm text-mute">${m.funcao} · ${m.empresa}${m.loc?' · '+m.loc:''}</p>
+  ${H('Termos de responsabilidade ('+ts.length+')')}
+  ${ts.length===0?E('Nenhum termo registrado para este colaborador.'):html`<div class="overflow-x-auto rounded-md border border-line"><table class="w-full text-sm"><tbody>${ts.map(t=>html`<tr key=${t.id} class="border-t border-line first:border-t-0"><td class="px-3 py-2 whitespace-nowrap">${fmtD(t.date)}</td><td class="px-3 py-2">${t.items.map(i=>i.name+(i.qty>1?' ('+i.qty+')':'')).join(', ')}</td><td class="px-3 py-2 whitespace-nowrap space-x-3"><button class="underline" onClick=${()=>reim(t)}>Reimprimir</button><${MecDel} del=${del} setDel=${setDel} k="r" id=${t.id} on=${()=>mrm(mut,'mecTerms',t.id)}/></td></tr>`)}</tbody></table></div>`}
+  ${H('Ferramentas em poder dele ('+tf.length+')')}
+  ${tf.length===0?E('Nenhuma ferramenta em poder.'):html`<ul class="text-sm">${tf.map(t=>html`<li key=${t.id}>${t.name}${t.code?' · '+t.code:''} · ${t.qty} un. · desde ${fmtD(t.date)}</li>`)}</ul>`}
+  ${H('Atestados ('+at.length+')')}
+  ${at.length===0?E('Nenhum atestado.'):html`<ul class="text-sm">${at.map(x=>html`<li key=${x.id}>${fmtD(x.from)} a ${fmtD(x.to)} · ${dDiff(x.from,x.to)+1} ${dDiff(x.from,x.to)?'dias':'dia'}${x.note?' · '+x.note:''}</li>`)}</ul>`}
+  ${H('Férias ('+fe.length+')')}
+  ${fe.length===0?E('Nenhuma férias lançada.'):html`<ul class="text-sm">${fe.map(x=>html`<li key=${x.id}>${fmtD(x.from)} a ${fmtD(x.to)} · ${dDiff(x.from,x.to)+1} dias${x.note?' · '+x.note:''}</li>`)}</ul>`}
+  <div class="mt-5 flex justify-end gap-2"><${Btn} on=${close}>Fechar<//><${Btn} p=${1} on=${novo}>Registrar novo termo<//></div>`}
 
 function MecAnalise({s,st}){
  const [per,setPer]=useState('90');const [de,setDe]=useState('');const [ate,setAte]=useState('');const [emp,setEmp]=useState('');const [one,setOne]=useState('');
@@ -2014,7 +2045,7 @@ function MecCad({s,mut,st,setMd,msg,setMsg,del,setDel}){
    ${msg&&html`<p class="text-sm text-bad" role="alert">${msg}</p>`}
    ${mecs.length===0?html`<${Empty}>Nenhum mecânico cadastrado ainda. Use "Novo mecânico" para começar.<//>`:rows.length===0?html`<${Empty}>Nenhum resultado.<//>`:html`
    <div class="overflow-x-auto rounded-lg border border-line bg-panel"><table class="tbl w-full text-sm whitespace-nowrap"><thead><tr class="text-left text-mute">${['Nome','Função','Empresa','Telefone','Localização','Admissão','Cidade de origem','Alojado','Adicionais','CNH','Situação',''].map((c,i)=>html`<th key=${i} class="px-3 py-2 font-medium">${c}</th>`)}</tr></thead><tbody>
-   ${rows.map(m=>{const c=cnhSt(m);return html`<tr key=${m.id} class="border-t border-line"><td class="px-3 py-2 font-semibold">${m.nome}</td><td class="px-3 py-2">${m.funcao}</td><td class="px-3 py-2">${m.empresa}</td><td class="px-3 py-2">${m.tel||'—'}</td><td class="px-3 py-2">${m.loc||'—'}</td><td class="px-3 py-2">${m.adm?fmtD(m.adm):'—'}</td><td class="px-3 py-2">${m.orig||'—'}</td><td class="px-3 py-2">${m.aloj?'Sim':'Não'}</td><td class="px-3 py-2">${[m.per&&'Periculosidade',m.ins&&'Insalubridade'].filter(Boolean).join(' + ')||'—'}</td><td class=${'px-3 py-2 '+(c?c.c:'text-mute')}>${c?c.t:'Não'}</td><td class="px-3 py-2">${mecSit(s,m)==='desl'?html`<span class="text-mute">Desligado${m.desl?' em '+fmtD(m.desl):''}</span>`:mecSit(s,m)==='ferias'?html`<span class="font-medium text-warn">Em férias</span>`:html`<span class="text-ok">Ativo</span>`}</td><td class="px-3 py-2 space-x-3"><button class="underline" onClick=${()=>setMd({k:'mec',init:m})}>Editar</button><${MecDel} del=${del} setDel=${setDel} k="m" id=${m.id} on=${()=>del2(m)}/></td></tr>`})}</tbody></table></div>`}</div>`}
+   ${rows.map(m=>{const c=cnhSt(m);return html`<tr key=${m.id} class="border-t border-line"><td class="px-3 py-2 font-semibold">${m.nome}</td><td class="px-3 py-2">${m.funcao}</td><td class="px-3 py-2">${m.empresa}</td><td class="px-3 py-2">${m.tel||'—'}</td><td class="px-3 py-2">${m.loc||'—'}</td><td class="px-3 py-2">${m.adm?fmtD(m.adm):'—'}</td><td class="px-3 py-2">${m.orig||'—'}</td><td class="px-3 py-2">${m.aloj?'Sim':'Não'}</td><td class="px-3 py-2">${[m.per&&'Periculosidade',m.ins&&'Insalubridade'].filter(Boolean).join(' + ')||'—'}</td><td class=${'px-3 py-2 '+(c?c.c:'text-mute')}>${c?c.t:'Não'}</td><td class="px-3 py-2">${mecSit(s,m)==='desl'?html`<span class="text-mute">Desligado${m.desl?' em '+fmtD(m.desl):''}</span>`:mecSit(s,m)==='ferias'?html`<span class="font-medium text-warn">Em férias</span>`:html`<span class="text-ok">Ativo</span>`}</td><td class="px-3 py-2 space-x-3"><button class="underline" onClick=${()=>setMd({k:'ficha',mec:m.id})}>Registros</button><button class="underline" onClick=${()=>setMd({k:'mec',init:m})}>Editar</button><${MecDel} del=${del} setDel=${setDel} k="m" id=${m.id} on=${()=>del2(m)}/></td></tr>`})}</tbody></table></div>`}</div>`}
 function MecPonto({s,mut,st,setMd,msg,setMsg,del,setDel}){
  const mecs=s.mecs||[];
   const [d,setD]=useState(today());const [mes,setMes]=useState(today().slice(0,7));const [ok,setOk]=useState('');const [er,setEr]=useState('');
@@ -2095,11 +2126,11 @@ function Mecanicos({s,mut}){
  const st=useMemo(()=>mecIdx(s),[s.mecDays,s.mecAtest,s.mecVac]);
  const subs=MEC_SUBS;
  const Body={cad:MecCad,ponto:MecPonto,atest:MecAtest,folga:MecFolga,ferr:MecFerr,fer:MecFer,termo:MecTermo}[sub];
- const T={mec:'Cadastro de mecânico',day:'Ponto do dia',atest:'Atestado',vac:'Férias',tool:'Ferramenta',ret:'Devolver ferramenta',tpl:'Texto do termo de responsabilidade',termo:'Gerar termo de responsabilidade'};
+ const T={ficha:'Registros do colaborador',mec:'Cadastro de mecânico',day:'Ponto do dia',atest:'Atestado',vac:'Férias',tool:'Ferramenta',ret:'Devolver ferramenta',tpl:'Texto do termo de responsabilidade',termo:'Gerar termo de responsabilidade'};
  return html`<div class="grid grid-cols-1 min-w-0 gap-4">
   <nav class="flex flex-wrap gap-2" aria-label="Mecânicos">${subs.map(x=>html`<button key=${x[0]} onClick=${()=>{setSub(x[0]);setMsg('');setDel('')}} aria-current=${sub===x[0]?'page':undefined} class=${'rounded-md px-3 py-1.5 text-sm font-medium '+(sub===x[0]?'bg-accent text-onaccent':'border border-line text-ink')}>${x[1]}</button>`)}</nav>
   ${sub==='ana'?html`<${MecAnalise} s=${s} st=${st}/>`:html`<${Body} key=${sub} s=${s} mut=${mut} st=${st} setMd=${setMd} msg=${msg} setMsg=${setMsg} del=${del} setDel=${setDel}/>`}
-  ${md&&html`<${Modal} title=${T[md.k]} close=${close} wide=${md.k==='termo'||md.k==='tpl'||md.k==='mec'}>
+  ${md&&html`<${Modal} title=${T[md.k]} close=${close} wide=${md.k==='termo'||md.k==='tpl'||md.k==='mec'||md.k==='ficha'}>
    ${md.k==='mec'&&html`<${MecForm} s=${s} mut=${mut} close=${close} init=${md.init}/>`}
    ${md.k==='day'&&html`<${DayOne} s=${s} mut=${mut} close=${close} mec=${md.mec} date=${md.date} kind=${md.kind}/>`}
    ${md.k==='atest'&&html`<${AtestForm} s=${s} mut=${mut} close=${close} init=${md.init}/>`}
@@ -2107,6 +2138,7 @@ function Mecanicos({s,mut}){
    ${md.k==='tool'&&html`<${ToolForm} s=${s} mut=${mut} close=${close} init=${md.init} mec=${md.mec}/>`}
    ${md.k==='ret'&&html`<${RetForm} s=${s} mut=${mut} close=${close} tool=${md.tool}/>`}
    ${md.k==='tpl'&&html`<${TplForm} s=${s} mut=${mut} close=${close}/>`}
+   ${md.k==='ficha'&&html`<${MecFicha} s=${s} mut=${mut} close=${close} mec=${md.mec} novo=${()=>setMd({k:'termo',mec:md.mec})} reim=${t=>{const m2=mecOf(s,t.mec);if(m2)openDoc(termoDoc(s.mecTpl||MEC_TPL,m2,t.date,t.items))}}/>`}
    ${md.k==='termo'&&html`<${TermoForm} s=${s} mut=${mut} close=${close} mec=${md.mec}/>`}
   <//>`}</div>`}
 
