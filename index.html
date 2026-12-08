@@ -1980,25 +1980,61 @@ function TermoForm({s,mut,close,mec}){
   ${msg&&html`<p class="mt-3 text-sm text-ok" role="status">${msg}</p>`}
   <div class="mt-5 flex flex-wrap justify-end gap-2"><${Btn} on=${close}>Fechar<//><${Btn} on=${()=>reg(false)}>Só registrar<//><${Btn} p=${1} on=${()=>reg(true)}>Registrar e imprimir<//></div>`}
 
-function MecFicha({s,mut,close,mec,reim,novo}){
+const dispDoc=(m,d)=>{
+ const rel=(d.relato||'').trim();
+ const linhas=rel?'<div class="rl">'+mesc(rel).replace(/\n/g,'<br>')+'</div>':'<div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div>';
+ const per=d.parcial?'Saída durante o expediente'+(d.hora?', às '+mesc(d.hora):''):'Dia inteiro';
+ const row=(a,b)=>'<tr><th>'+a+'</th><td>'+b+'</td></tr>';
+ return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Dispensa sem documento - '+mesc(m.nome)+'</title><style>@page{size:A4;margin:18mm}body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0;background:#eee}main{max-width:780px;margin:0 auto;background:#fff;padding:36px 44px;min-height:100vh}h1{font-size:16px;text-align:center;margin:0 0 6px}.sb{text-align:center;font-size:12px;margin:0 0 20px;color:#333}h2{font-size:13px;margin:20px 0 6px}p{font-size:13px;line-height:1.55;text-align:justify}table{width:100%;border-collapse:collapse;margin:8px 0;font-size:12.5px}th,td{border:1px solid #444;padding:5px 8px;text-align:left}th{background:#eee;width:30%}.ln{border-bottom:1px solid #444;height:26px}.rl{border:1px solid #444;padding:8px 10px;font-size:13px;line-height:1.6;min-height:120px}.sg{display:flex;gap:40px;margin-top:70px}.sg div{flex:1;border-top:1px solid #111;padding-top:6px;font-size:12px;text-align:center}.bt{position:fixed;top:10px;right:10px}@media print{body{background:#fff}main{padding:0;max-width:none}.bt{display:none}}</style></head><body><button class="bt" onclick="window.print()">Imprimir / salvar em PDF</button><main><h1>TERMO DE DISPENSA SEM APRESENTAÇÃO DE DOCUMENTO</h1><p class="sb">'+mesc(m.empresa)+'</p><table>'
+ +row('Colaborador(a)',mesc(m.nome))+row('Função',mesc(m.funcao))+row('Localização / obra',mesc(m.loc||'—'))+row('Data da dispensa',fmtD(d.date))+row('Período',per)+'</table><h2>Relato do ocorrido</h2>'+linhas
+ +'<p style="margin-top:18px">Eu, <b>'+mesc(m.nome)+'</b>, declaro que fui dispensado(a) do trabalho na data acima <b>sem apresentar documento comprobatório</b> (atestado, declaração ou similar) e que o relato acima descreve fielmente o ocorrido. Estou ciente de que a ausência poderá ser tratada como não justificada, conforme as normas da empresa.</p><p>Local e data: ____________________, '+DEXT(d.date)+'.</p><div class="sg"><div>'+mesc(m.nome)+'<br>Colaborador(a)</div><div>'+(d.enc?mesc(d.enc):'&nbsp;')+'<br>Encarregado(a) responsável</div></div></main></body></html>'};
+function DispForm({s,mut,close,mec}){
+ const [id,setId]=useState(String(mec||(mecAct(s)[0]||{}).id||''));
+ const m=mecOf(s,+id);
+ const ult=[...(s.mecDisp||[])].reverse().find(x=>x.enc);
+ const [date,setDate]=useState(today());const [parcial,setParcial]=useState('0');const [hora,setHora]=useState('');const [enc,setEnc]=useState(ult?ult.enc:'');const [relato,setRelato]=useState('');const [msg,setMsg]=useState('');const [err,setErr]=useState('');const [pri,setPri]=useState(false);
+ const d={date,parcial:parcial==='1',hora:parcial==='1'?hora:'',enc:enc.trim().toUpperCase(),relato};
+ const reg=print=>{setMsg('');setErr('');
+  if(!m)return setErr('Escolha o colaborador.');
+  if(!date)return setErr('Informe a data da dispensa.');
+  mut(n=>{const a=mm(n,'mecDisp');a.push({id:mid(a),mec:+id,...d})});
+  if(print){const ok=openDoc(dispDoc(m,d));setMsg(ok?'Dispensa registrada na ficha de '+m.nome+' e aberta em nova aba. Use "Imprimir / salvar em PDF".':'Dispensa registrada. O navegador bloqueou a nova aba: use "Reimprimir" na lista de dispensas.')}
+  else setMsg('Dispensa registrada na ficha de '+m.nome+'.');setRelato('')};
+ return html`<div class="grid gap-3 sm:grid-cols-2">
+  <${Fld} l="Colaborador"><${Sel} v=${id} on=${e=>setId(e.target.value)} opts=${(s.mecs||[]).map(x=>[String(x.id),x.nome])}/><//>
+  <${Fld} l="Data da dispensa"><${DateIn} v=${date} on=${e=>setDate(e.target.value)}/><//>
+  <${Fld} l="Período"><${Sel} v=${parcial} on=${e=>setParcial(e.target.value)} opts=${[['0','Dia inteiro'],['1','Saída durante o expediente']]}/><//>
+  ${parcial==='1'&&html`<${Fld} l="Horário da saída"><input type="time" class=${IN} value=${hora} onChange=${e=>setHora(e.target.value)}/><//>`}
+  <div class="sm:col-span-2"><${Fld} l="Encarregado(a) responsável"><${Inp} v=${enc} on=${e=>setEnc(e.target.value)} ph="Nome de quem assina pela empresa (opcional)"/><//></div>
+  <div class="sm:col-span-2"><${Fld} l="Relato do ocorrido"><textarea class=${IN+' h-28 text-sm'} value=${relato} onChange=${e=>setRelato(e.target.value)} placeholder="Explique o que aconteceu. Se deixar em branco, o documento sai com linhas para escrever à mão."></textarea><//></div></div>
+  ${m&&html`<button type="button" class="mt-2 text-sm underline" onClick=${()=>setPri(x=>!x)}>${pri?'Ocultar':'Ver'} prévia do documento</button>`}
+  ${m&&pri&&html`<iframe title="Prévia da dispensa" class="mt-2 h-72 w-full rounded-md border border-line bg-white" srcDoc=${dispDoc(m,d)}></iframe>`}
+  ${err&&html`<p class="mt-3 text-sm text-bad" role="alert">${err}</p>`}
+  ${msg&&html`<p class="mt-3 text-sm text-ok" role="status">${msg}</p>`}
+  <div class="mt-5 flex flex-wrap justify-end gap-2"><${Btn} on=${close}>Fechar<//><${Btn} on=${()=>reg(false)}>Só registrar<//><${Btn} p=${1} on=${()=>reg(true)}>Registrar e imprimir<//></div>`}
+
+function MecFicha({s,mut,close,mec,reim,novo,novod}){
  const m=mecOf(s,mec);const [del,setDel]=useState('');
  if(!m)return html`<p>Cadastro não encontrado.</p>`;
  const ts=[...(s.mecTerms||[])].filter(x=>x.mec===mec).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
  const tf=(s.mecTools||[]).filter(x=>x.mec===mec&&!x.back);
  const at=(s.mecAtest||[]).filter(x=>x.mec===mec).sort((a,b)=>b.from.localeCompare(a.from));
  const fe=(s.mecVac||[]).filter(x=>x.mec===mec).sort((a,b)=>b.from.localeCompare(a.from));
+ const ds=(s.mecDisp||[]).filter(x=>x.mec===mec).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
  const H=t=>html`<h3 class="mt-4 mb-1 font-head text-lg font-semibold">${t}</h3>`;
  const E=t=>html`<p class="rounded-md border border-dashed border-line p-2 text-sm text-mute">${t}</p>`;
  return html`<p class="text-sm text-mute">${m.funcao} · ${m.empresa}${m.loc?' · '+m.loc:''}</p>
   ${H('Termos de responsabilidade ('+ts.length+')')}
   ${ts.length===0?E('Nenhum termo registrado para este colaborador.'):html`<div class="overflow-x-auto rounded-md border border-line"><table class="w-full text-sm"><tbody>${ts.map(t=>html`<tr key=${t.id} class="border-t border-line first:border-t-0"><td class="px-3 py-2 whitespace-nowrap">${fmtD(t.date)}</td><td class="px-3 py-2">${t.items.map(i=>i.name+(i.qty>1?' ('+i.qty+')':'')).join(', ')}</td><td class="px-3 py-2 whitespace-nowrap space-x-3"><button class="underline" onClick=${()=>reim(t)}>Reimprimir</button><${MecDel} del=${del} setDel=${setDel} k="r" id=${t.id} on=${()=>mrm(mut,'mecTerms',t.id)}/></td></tr>`)}</tbody></table></div>`}
+  ${H('Dispensas sem documento ('+ds.length+')')}
+  ${ds.length===0?E('Nenhuma dispensa registrada.'):html`<div class="overflow-x-auto rounded-md border border-line"><table class="w-full text-sm"><tbody>${ds.map(x=>html`<tr key=${x.id} class="border-t border-line first:border-t-0"><td class="px-3 py-2 whitespace-nowrap">${fmtD(x.date)}</td><td class="px-3 py-2">${(x.relato||'').slice(0,80)||'(relato à mão)'}</td><td class="px-3 py-2 whitespace-nowrap space-x-3"><button class="underline" onClick=${()=>openDoc(dispDoc(m,x))}>Reimprimir</button><${MecDel} del=${del} setDel=${setDel} k="d" id=${x.id} on=${()=>mrm(mut,'mecDisp',x.id)}/></td></tr>`)}</tbody></table></div>`}
   ${H('Ferramentas em poder dele ('+tf.length+')')}
   ${tf.length===0?E('Nenhuma ferramenta em poder.'):html`<ul class="text-sm">${tf.map(t=>html`<li key=${t.id}>${t.name}${t.code?' · '+t.code:''} · ${t.qty} un. · desde ${fmtD(t.date)}</li>`)}</ul>`}
   ${H('Atestados ('+at.length+')')}
   ${at.length===0?E('Nenhum atestado.'):html`<ul class="text-sm">${at.map(x=>html`<li key=${x.id}>${fmtD(x.from)} a ${fmtD(x.to)} · ${dDiff(x.from,x.to)+1} ${dDiff(x.from,x.to)?'dias':'dia'}${x.note?' · '+x.note:''}</li>`)}</ul>`}
   ${H('Férias ('+fe.length+')')}
   ${fe.length===0?E('Nenhuma férias lançada.'):html`<ul class="text-sm">${fe.map(x=>html`<li key=${x.id}>${fmtD(x.from)} a ${fmtD(x.to)} · ${dDiff(x.from,x.to)+1} dias${x.note?' · '+x.note:''}</li>`)}</ul>`}
-  <div class="mt-5 flex justify-end gap-2"><${Btn} on=${close}>Fechar<//><${Btn} p=${1} on=${novo}>Registrar novo termo<//></div>`}
+  <div class="mt-5 flex justify-end gap-2"><${Btn} on=${close}>Fechar<//><${Btn} on=${novod}>Dispensa sem documento<//><${Btn} p=${1} on=${novo}>Registrar novo termo<//></div>`}
 
 function MecAnalise({s,st}){
  const [per,setPer]=useState('90');const [de,setDe]=useState('');const [ate,setAte]=useState('');const [emp,setEmp]=useState('');const [one,setOne]=useState('');
@@ -2117,21 +2153,25 @@ function MecFer({s,mut,st,setMd,msg,setMsg,del,setDel}){
 function MecTermo({s,mut,st,setMd,msg,setMsg,del,setDel}){
  const mecs=s.mecs||[];
   const ts=[...(s.mecTerms||[])].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+  const ds=[...(s.mecDisp||[])].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+  const reimD=x=>{const m=mecOf(s,x.mec);if(!m)return;const ok=openDoc(dispDoc(m,x));setMsg(ok?'':'O navegador bloqueou a nova aba. Libere pop-ups para este site e tente de novo.')};
   const reim=t=>{const m=mecOf(s,t.mec);if(!m)return;const ok=openDoc(termoDoc(s.mecTpl||MEC_TPL,m,t.date,t.items));setMsg(ok?'':'O navegador bloqueou a nova aba. Libere pop-ups para este site e tente de novo.')};
-  return html`<div class="grid grid-cols-1 min-w-0 gap-4"><div class="flex flex-wrap items-center gap-2"><p class="text-sm text-mute grow">O termo lista as ferramentas que estão com o mecânico. Hoje ele usa um texto provisório: quando você me enviar o seu modelo, eu troco.</p><${Btn} on=${()=>setMd({k:'tpl'})}>Editar texto do termo<//><${Btn} p=${1} on=${()=>setMd({k:'termo'})}>Gerar termo<//></div>
+  return html`<div class="grid grid-cols-1 min-w-0 gap-4"><div class="flex flex-wrap items-center gap-2"><p class="text-sm text-mute grow">O termo lista as ferramentas que estão com o mecânico. Hoje ele usa um texto provisório: quando você me enviar o seu modelo, eu troco.</p><${Btn} on=${()=>setMd({k:'tpl'})}>Editar texto do termo<//><${Btn} on=${()=>setMd({k:'disp'})}>Dispensa sem documento<//><${Btn} p=${1} on=${()=>setMd({k:'termo'})}>Gerar termo<//></div>
    ${msg&&html`<p class="text-sm text-bad" role="alert">${msg}</p>`}
-   ${ts.length===0?html`<${Empty}>Nenhum termo emitido ainda.<//>`:html`<div class="overflow-x-auto rounded-lg border border-line bg-panel"><table class="tbl w-full text-sm whitespace-nowrap"><thead><tr class="text-left text-mute">${['Data','Mecânico','Ferramentas','',''].map((c,i)=>html`<th key=${i} class="px-3 py-2 font-medium">${c}</th>`)}</tr></thead><tbody>${ts.map(t=>html`<tr key=${t.id} class="border-t border-line"><td class="px-3 py-2">${fmtD(t.date)}</td><td class="px-3 py-2 font-semibold">${mecNm(s,t.mec)}</td><td class="px-3 py-2">${t.items.length} ${t.items.length===1?'item':'itens'}: ${t.items.map(i=>i.name).join(', ').slice(0,70)}</td><td class="px-3 py-2"><button class="underline" onClick=${()=>reim(t)}>Reimprimir</button></td><td class="px-3 py-2"><${MecDel} del=${del} setDel=${setDel} k="r" id=${t.id} on=${()=>mrm(mut,'mecTerms',t.id)}/></td></tr>`)}</tbody></table></div>`}</div>`}
+   ${ts.length===0?html`<${Empty}>Nenhum termo emitido ainda.<//>`:html`<div class="overflow-x-auto rounded-lg border border-line bg-panel"><table class="tbl w-full text-sm whitespace-nowrap"><thead><tr class="text-left text-mute">${['Data','Mecânico','Ferramentas','',''].map((c,i)=>html`<th key=${i} class="px-3 py-2 font-medium">${c}</th>`)}</tr></thead><tbody>${ts.map(t=>html`<tr key=${t.id} class="border-t border-line"><td class="px-3 py-2">${fmtD(t.date)}</td><td class="px-3 py-2 font-semibold">${mecNm(s,t.mec)}</td><td class="px-3 py-2">${t.items.length} ${t.items.length===1?'item':'itens'}: ${t.items.map(i=>i.name).join(', ').slice(0,70)}</td><td class="px-3 py-2"><button class="underline" onClick=${()=>reim(t)}>Reimprimir</button></td><td class="px-3 py-2"><${MecDel} del=${del} setDel=${setDel} k="r" id=${t.id} on=${()=>mrm(mut,'mecTerms',t.id)}/></td></tr>`)}</tbody></table></div>`}
+   <h3 class="font-head text-lg font-semibold">Dispensas sem apresentação de documento</h3>
+   ${ds.length===0?html`<${Empty}>Nenhuma dispensa registrada. Use o botão "Dispensa sem documento" para gerar o modelo com o relato e as assinaturas.<//>`:html`<div class="overflow-x-auto rounded-lg border border-line bg-panel"><table class="tbl w-full text-sm whitespace-nowrap"><thead><tr class="text-left text-mute">${['Data','Colaborador','Encarregado','Relato','',''].map((c,i)=>html`<th key=${i} class="px-3 py-2 font-medium">${c}</th>`)}</tr></thead><tbody>${ds.map(x=>html`<tr key=${x.id} class="border-t border-line"><td class="px-3 py-2">${fmtD(x.date)}</td><td class="px-3 py-2 font-semibold">${mecNm(s,x.mec)}</td><td class="px-3 py-2">${x.enc||'—'}</td><td class="px-3 py-2">${(x.relato||'').slice(0,60)||'(à mão)'}</td><td class="px-3 py-2"><button class="underline" onClick=${()=>reimD(x)}>Reimprimir</button></td><td class="px-3 py-2"><${MecDel} del=${del} setDel=${setDel} k="d" id=${x.id} on=${()=>mrm(mut,'mecDisp',x.id)}/></td></tr>`)}</tbody></table></div>`}</div>`}
 function Mecanicos({s,mut}){
  const [sub,setSub]=useState('cad');const [md,setMd]=useState(null);const [del,setDel]=useState('');const [msg,setMsg]=useState('');
  const close=()=>setMd(null);
  const st=useMemo(()=>mecIdx(s),[s.mecDays,s.mecAtest,s.mecVac]);
  const subs=MEC_SUBS;
  const Body={cad:MecCad,ponto:MecPonto,atest:MecAtest,folga:MecFolga,ferr:MecFerr,fer:MecFer,termo:MecTermo}[sub];
- const T={ficha:'Registros do colaborador',mec:'Cadastro de mecânico',day:'Ponto do dia',atest:'Atestado',vac:'Férias',tool:'Ferramenta',ret:'Devolver ferramenta',tpl:'Texto do termo de responsabilidade',termo:'Gerar termo de responsabilidade'};
+ const T={ficha:'Registros do colaborador',mec:'Cadastro de mecânico',day:'Ponto do dia',atest:'Atestado',vac:'Férias',tool:'Ferramenta',ret:'Devolver ferramenta',tpl:'Texto do termo de responsabilidade',termo:'Gerar termo de responsabilidade',disp:'Dispensa sem apresentação de documento'};
  return html`<div class="grid grid-cols-1 min-w-0 gap-4">
   <nav class="flex flex-wrap gap-2" aria-label="Mecânicos">${subs.map(x=>html`<button key=${x[0]} onClick=${()=>{setSub(x[0]);setMsg('');setDel('')}} aria-current=${sub===x[0]?'page':undefined} class=${'rounded-md px-3 py-1.5 text-sm font-medium '+(sub===x[0]?'bg-accent text-onaccent':'border border-line text-ink')}>${x[1]}</button>`)}</nav>
   ${sub==='ana'?html`<${MecAnalise} s=${s} st=${st}/>`:html`<${Body} key=${sub} s=${s} mut=${mut} st=${st} setMd=${setMd} msg=${msg} setMsg=${setMsg} del=${del} setDel=${setDel}/>`}
-  ${md&&html`<${Modal} title=${T[md.k]} close=${close} wide=${md.k==='termo'||md.k==='tpl'||md.k==='mec'||md.k==='ficha'}>
+  ${md&&html`<${Modal} title=${T[md.k]} close=${close} wide=${md.k==='termo'||md.k==='disp'||md.k==='tpl'||md.k==='mec'||md.k==='ficha'}>
    ${md.k==='mec'&&html`<${MecForm} s=${s} mut=${mut} close=${close} init=${md.init}/>`}
    ${md.k==='day'&&html`<${DayOne} s=${s} mut=${mut} close=${close} mec=${md.mec} date=${md.date} kind=${md.kind}/>`}
    ${md.k==='atest'&&html`<${AtestForm} s=${s} mut=${mut} close=${close} init=${md.init}/>`}
@@ -2139,8 +2179,9 @@ function Mecanicos({s,mut}){
    ${md.k==='tool'&&html`<${ToolForm} s=${s} mut=${mut} close=${close} init=${md.init} mec=${md.mec}/>`}
    ${md.k==='ret'&&html`<${RetForm} s=${s} mut=${mut} close=${close} tool=${md.tool}/>`}
    ${md.k==='tpl'&&html`<${TplForm} s=${s} mut=${mut} close=${close}/>`}
-   ${md.k==='ficha'&&html`<${MecFicha} s=${s} mut=${mut} close=${close} mec=${md.mec} novo=${()=>setMd({k:'termo',mec:md.mec})} reim=${t=>{const m2=mecOf(s,t.mec);if(m2)openDoc(termoDoc(s.mecTpl||MEC_TPL,m2,t.date,t.items))}}/>`}
+   ${md.k==='ficha'&&html`<${MecFicha} s=${s} mut=${mut} close=${close} mec=${md.mec} novo=${()=>setMd({k:'termo',mec:md.mec})} novod=${()=>setMd({k:'disp',mec:md.mec})} reim=${t=>{const m2=mecOf(s,t.mec);if(m2)openDoc(termoDoc(s.mecTpl||MEC_TPL,m2,t.date,t.items))}}/>`}
    ${md.k==='termo'&&html`<${TermoForm} s=${s} mut=${mut} close=${close} mec=${md.mec}/>`}
+   ${md.k==='disp'&&html`<${DispForm} s=${s} mut=${mut} close=${close} mec=${md.mec}/>`}
   <//>`}</div>`}
 
 function BackTop(){
