@@ -1686,7 +1686,7 @@ const fuelIssues=s=>{const out=[],vm={},td=today(),by={};(s.vehicles||[]).forEac
    if(c.over)add('bad','Dia com abastecimentos acima do que o tanque comporta',a[a.length-1],a.length+' abastecimentos em '+fmtD(d)+' somam '+f2(c.tot)+' L. O tanque comporta '+N(cap)+' L e, com '+f1(c.d)+(eq?' h':' km')+' no dia'+(rate>0?' (média de '+f2(rate)+' L'+(eq?'/h':'/km')+')':'')+', o limite do dia é '+f2(c.allowed)+' L (excesso de '+f2(c.tot-c.allowed)+' L).')})});
  return out.sort((a,b)=>(a.sev===b.sev?0:a.sev==='bad'?-1:1)||a.tipo.localeCompare(b.tipo,'pt-BR')||b.x.date.localeCompare(a.x.date))};
 const DOCT=['CIV','CIPP'];
-const docExempt=v=>!!v&&(v.kind==='equipamento'||/CAMINHAO\s+BASCULANTE|VOLKSWAGEN\s+KOMBI|\bKOMBI\b|VOLKSWAGEN\s*GOL\b|\bGOL\b/.test(String(v.model||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()));
+const docExempt=v=>!!v&&(v.kind==='equipamento'||/CAMINHAO\s+BASCULANTE|VOLKSWAGEN\s+KOMBI|\bKOMBI\b|VOLKSWAGEN\s*GOL\b|\bGOL\b|\bSTRADA\b/.test(String(v.model||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()));
 const DOCN={CIV:'CIV · Certificado de Inspeção Veicular',CIPP:'CIPP · Certificado de Inspeção para o Transporte de Produtos Perigosos'};
 const docDays=d=>Math.round((new Date(d.due+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5);
 const docSt=d=>{if(!d)return null;const n=docDays(d);return n<0?{lv:'bad',n,t:'Vencido há '+(-n)+(n===-1?' dia':' dias'),c:'var(--bad)'}:n===0?{lv:'warn',n,t:'Vence hoje',c:'var(--warn)'}:n<=30?{lv:'warn',n,t:'Vence em '+n+(n===1?' dia':' dias'),c:'var(--warn)'}:{lv:'ok',n,t:'No prazo ('+n+' dias)',c:'var(--ok)'}};
@@ -1741,7 +1741,7 @@ function DocForm({s,mut,close,init,plate,type}){
  const sub=async()=>{
   if(bz)return;
   if(!f.plate)return setE(!nk(q)?'Digite a placa do veículo.':cands.length>1?'Mais de um veículo termina com esses dígitos. Toque na placa certa na lista.':nk(q).length<4?'Digite pelo menos os 4 últimos dígitos da placa.':'Placa não cadastrada. Confira os dígitos.');
-  if(docExempt(s.vehicles.find(x=>x.plate===f.plate)))return setE('Caminhão basculante, Kombi, Gol e equipamentos não usam CIV nem CIPP, por isso não dá para lançar documento para eles.');
+  if(docExempt(s.vehicles.find(x=>x.plate===f.plate)))return setE('Caminhão basculante, Kombi, Gol, Strada e equipamentos não usam CIV nem CIPP, por isso não dá para lançar documento para eles.');
   if(!f.done)return setE('Informe a data em que a inspeção foi executada.');
   if(!f.due)return setE('Informe a data de vencimento.');
   if(f.due<f.done)return setE('O vencimento não pode ser antes da data executada.');
