@@ -926,8 +926,8 @@ async function parseFuelXlsx(buf,s){
  try{await wb.xlsx.load(buf)}catch(e){return{fatal:'Não foi possível ler o arquivo. Envie uma planilha Excel (.xlsx).'}}
  const ws=wb.getWorksheet('Abastecimentos')||wb.worksheets[0];
  if(!ws)return{fatal:'A planilha está vazia.'};
- {let isRep=false;for(let r=1;r<=15&&!isRep;r++){const row=ws.getRow(r);for(let i=1;i<=22;i++){if(xNorm(xCell(row.getCell(i).value))==='placaplaqueta'){isRep=true;break}}}
-  if(isRep){const rr=parseFuelReport(ws,s);return rr||{fatal:'Reconheci o relatório de abastecimentos, mas não encontrei nenhuma linha com data e hodômetro.'}}}
+ {const reps=wb.worksheets.filter(w=>{for(let r=1;r<=15;r++){const row=w.getRow(r);for(let i=1;i<=22;i++)if(xNorm(xCell(row.getCell(i).value))==='placaplaqueta')return true}return false});
+  if(reps.length){const out={items:[],groups:[],warns:[],report:true};reps.forEach(w=>{const rr=parseFuelReport(w,s);if(!rr)return;rr.items.forEach(it=>{if(reps.length>1)it.id=(it.id?it.id+' · ':'')+w.name;out.items.push(it)});out.groups.push(...rr.groups);out.warns.push(...rr.warns)});return out.items.length?out:{fatal:'Reconheci o relatório de abastecimentos, mas não encontrei nenhuma linha com data e hodômetro.'}}}
  const col={};ws.getRow(1).eachCell((c,i)=>{col[xNorm(xCell(c.value))]=i});
  const pick=(...names)=>{for(const n of names)if(col[n])return col[n];return 0};
  const C={plate:pick('veiculo','placa'),dt:pick('data'),km:pick('km'),lit:pick('litros'),val:pick('valorr','valor'),fl:pick('tanquecheio'),note:pick('observacao')};
