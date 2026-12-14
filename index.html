@@ -109,6 +109,14 @@ const dotYear=d=>{const m=/(\d{2})(\d{2})$/.exec((d||'').trim());return m?2000+ 
 const T=(id,brand,model,size,dot,tread,status,price,plate,pos,kmIn)=>({id,brand,model,size,dot,tread,status,price,plate:plate||null,pos:pos||null,kmIn:kmIn||null,kmRodado:0});
 const seed={vehicles:[],tires:[],history:[],services:[],fuel:[],fuelPrices:{},docs:[],cc:[],alloc:[]};
 const load=()=>{try{const r=localStorage.getItem(KEY);if(r)return migrate(JSON.parse(r))}catch(e){}return fresh()};
+const isT=v=>!!(v&&v.terc);
+const scopeS=(s,terc)=>{const tp=new Set((s.vehicles||[]).filter(isT).map(v=>v.plate)),inS=x=>tp.has(x.plate)===terc;
+ return {...s,terc,vehicles:(s.vehicles||[]).filter(v=>isT(v)===terc),tires:(s.tires||[]).filter(x=>x.plate?tp.has(x.plate)===terc:!!x.terc===terc),history:(s.history||[]).filter(inS),services:(s.services||[]).filter(inS),fuel:(s.fuel||[]).filter(inS),docs:(s.docs||[]).filter(inS),alloc:(s.alloc||[]).filter(inS)}};
+const TSUB=[['painel','Painel'],['frota','Cadastros'],['pneus','Pneus'],['aplic','Aplicação'],['hist','Histórico'],['fuel','Abastecimentos'],['serv','Serviços'],['docs','Documentos'],['bi','Análises'],['obras','Centros de custo'],['rel','Relatórios']];
+const TCV=[['','Não informado'],['hora','Por hora'],['dia','Por dia'],['mes','Por mês'],['km','Por km'],['fixo','Valor fechado']];
+function TercInfo({v}){const c=v.tc||{},per=(TCV.find(x=>x[0]===c.per)||['',''])[1].toLowerCase();
+ const it=[['Fornecedor',c.fornecedor],['Contrato',c.contrato],['Valor',c.valor===''||c.valor==null?'':brl(c.valor)+(per&&per!=='não informado'?' · '+per:'')],['Início',c.ini?fmtD(c.ini):''],['Fim',c.fim?fmtD(c.fim)+(c.fim<today()?' (contrato vencido)':''):''],['Contato',c.contato],['Observações',c.obs]].filter(x=>x[1]);
+ return html`<div class="mt-2 rounded-md border border-line bg-bg p-3 text-sm"><div class="mb-1 font-medium">Dados do terceirizado</div>${it.length?html`<div class="grid gap-x-4 gap-y-1 sm:grid-cols-2">${it.map(x=>html`<div key=${x[0]} class="min-w-0 break-words"><span class="text-mute">${x[0]}: </span><b style=${{color:/vencido/.test(x[1])?'var(--bad)':''}}>${x[1]}</b></div>`)}</div>`:html`<p class="text-mute">Nenhum dado informado. Use Editar cadastro para preencher.</p>`}</div>`}
 const alertsOf=s=>{const a=[],yr=new Date().getFullYear();
  s.tires.forEach(t=>{
   if(t.status==='uso'&&t.tread!=null){
@@ -446,9 +454,13 @@ function Abastecimentos({s,mut,setM}){
 let FLEET_SEL='';
 const EMPRESAS=['RAF INFRAESTRUTURA LTDA','AMETA ENGENHARIA LTDA'];
 const empAll=s=>[...new Set((s.vehicles||[]).map(v=>v.empresa).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
-function VehicleForm({s,mut,close,kind,init}){
+function VehicleForm({s,mut,close,kind,init,terc}){
  const [f,u]=useF(init?{kind:init.kind||'veiculo',plate:init.plate,model:init.model,km:String(init.km),cc:'',empresa:init.empresa||'',comb:init.comb||'',tank:init.tank?String(init.tank):'',tkMode:'corrigir',tkDate:today(),spares:String((init.axles||[]).filter(a=>a.type==='est').length)}:{kind:kind==='equipamento'?'equipamento':kind==='implemento'?'implemento':'veiculo',plate:'',model:'',km:'',cc:'',empresa:'',comb:'',tank:'',tkMode:'corrigir',tkDate:today(),spares:'1'});const [err,setE]=useState('');
  const eq=f.kind==='equipamento',imp=f.kind==='implemento';
+ const T=!!(init?init.terc:terc);
+ const [tc,setTc]=useState(()=>({fornecedor:'',contrato:'',valor:'',per:'',ini:'',fim:'',contato:'',obs:'',...((init&&init.tc)||{})}));const uT=k=>e=>setTc(p=>({...p,[k]:e.target.value}));
+ const cleanTc=()=>({fornecedor:String(tc.fornecedor||'').trim().toUpperCase(),contrato:String(tc.contrato||'').trim().toUpperCase(),valor:tc.valor===''||tc.valor==null?'':+tc.valor,per:tc.per||'',ini:tc.ini||'',fim:tc.fim||'',contato:String(tc.contato||'').trim(),obs:String(tc.obs||'').trim()});
+ const tcErr=()=>{if(!T)return '';if(!String(tc.fornecedor||'').trim())return 'Informe o fornecedor (empresa dona '+(eq?'do equipamento':'do veículo')+').';if(tc.valor!==''&&!(+tc.valor>=0))return 'Valor do contrato inválido.';if(tc.ini&&tc.fim&&tc.fim<tc.ini)return 'A data final do contrato não pode ser anterior à inicial.';return ''};
  const orig=init&&init.tank>0?init.tank:0,chg=!!init&&orig>0&&!imp&&f.tank!==''&&+f.tank>0&&+f.tank!==orig;
  const mkTanks=()=>{if(imp||f.tank==='')return null;const cap=+f.tank,cur=init?tankHist(init):[];if(!init||!cur.length)return[{from:'',cap}];if(cap===orig)return cur;if(f.tkMode==='novo')return[...cur.filter(e=>(e.from||'')!==f.tkDate),{from:f.tkDate,cap}];const a=[...cur];a[a.length-1]={...a[a.length-1],cap};return a};
  const tkT=mkTanks(),chk=init&&tkT?fuelOver({vehicles:[{plate:init.plate,tanks:tkT}],fuel:(s.fuel||[]).filter(x=>x.plate===init.plate)}):[],nFu=init?(s.fuel||[]).filter(x=>x.plate===init.plate).length:0;
@@ -458,12 +470,13 @@ function VehicleForm({s,mut,close,kind,init}){
   if(!imp&&(f.km===''||+f.km<0))return setE(eq?'Informe o horímetro atual.':'Informe a quilometragem atual.');
   if(f.tank!==''&&!(+f.tank>0&&+f.tank<=2000))return setE('Capacidade do tanque inválida. Informe os litros (entre 1 e 2000) ou deixe em branco.');
   if(chg&&f.tkMode==='novo'&&!f.tkDate)return setE('Informe a data da instalação do novo tanque.');
+  {const te=tcErr();if(te)return setE(te)}
   const nSp=+f.spares,cur=s.vehicles.find(x=>x.plate===o),esAx=((cur&&cur.axles)||[]).filter(a=>a.type==='est');
   const occ=esAx.slice(nSp).find(a=>s.tires.some(t=>t.status==='uso'&&t.plate===o&&t.pos===a.name));
   if(occ)return setE('Retire o pneu do '+occ.name+' antes de reduzir a quantidade de estepes.');
   const bad=imp?null:s.tires.find(t=>t.status==='uso'&&t.plate===o&&t.kmIn!=null&&t.kmIn>+f.km);
   if(bad)return setE((eq?'O horímetro':'O km')+' não pode ficar menor que o do pneu '+bad.id+' quando foi instalado ('+N(bad.kmIn)+').');
-  mut(n=>{const v=n.vehicles.find(x=>x.plate===o);if(!v)return;v.model=f.model.trim();v.empresa=f.empresa.trim().toUpperCase();if(f.comb&&!imp)v.comb=f.comb;else delete v.comb;{const tk=mkTanks();if(tk){v.tanks=tk;v.tank=capAt({tanks:tk},'9999-12-31')}else{delete v.tank;delete v.tanks}}v.km=imp?0:+f.km;v.kind=f.kind;v.axles=withSpares(v.axles||[],nSp);n.vehicles.sort(byVeh);
+  mut(n=>{const v=n.vehicles.find(x=>x.plate===o);if(!v)return;v.model=f.model.trim();v.empresa=f.empresa.trim().toUpperCase();if(f.comb&&!imp)v.comb=f.comb;else delete v.comb;{const tk=mkTanks();if(tk){v.tanks=tk;v.tank=capAt({tanks:tk},'9999-12-31')}else{delete v.tank;delete v.tanks}}v.km=imp?0:+f.km;v.kind=f.kind;if(T){v.terc=true;v.tc=cleanTc()}v.axles=withSpares(v.axles||[],nSp);n.vehicles.sort(byVeh);
    if(p!==o){v.plate=p;['tires','history','services','fuel','alloc','docs'].forEach(k=>(n[k]||[]).forEach(x=>{if(x.plate===o)x.plate=p}));n.vehicles.sort(byVeh)}});
   FLEET_SEL=p;close()};
  const sub=()=>{if(init)return save();const p=f.plate.trim().toUpperCase();
@@ -471,10 +484,18 @@ function VehicleForm({s,mut,close,kind,init}){
   if(s.vehicles.some(v=>v.plate===p))return setE(eq||imp?'Essa identificação já está cadastrada.':'Essa placa já está cadastrada.');
   if(!imp&&(f.km===''||+f.km<0))return setE(eq?'Informe o horímetro atual.':'Informe a quilometragem atual.');
   if(f.tank!==''&&!(+f.tank>0&&+f.tank<=2000))return setE('Capacidade do tanque inválida. Informe os litros (entre 1 e 2000) ou deixe em branco.');
-  mut(n=>{n.vehicles.push({plate:p,model:f.model.trim(),km:imp?0:+f.km,kind:f.kind,empresa:f.empresa.trim().toUpperCase(),...(!imp&&f.comb?{comb:f.comb}:{}),...(!imp&&f.tank!==''?{tank:+f.tank,tanks:[{from:'',cap:+f.tank}]}:{}),axles:withSpares(defAxles(),+f.spares)});n.vehicles.sort(byVeh);if(f.cc){n.alloc=n.alloc||[];n.alloc.push({id:Math.max(0,...n.alloc.map(a=>a.id))+1,plate:p,cc:f.cc,date:'',note:'Cadastro inicial'})}});close()};
- return html`<div class="grid gap-3"><${Fld} l="Tipo de cadastro"><${Sel} v=${f.kind} on=${u('kind')} opts=${[['veiculo','Veículo (conta quilometragem, km)'],['equipamento','Equipamento (conta horímetro, horas)'],['implemento','Implemento (sem km nem horímetro, conta por tempo)']]}/><//>
+  {const te=tcErr();if(te)return setE(te)}
+  mut(n=>{if(n.vehicles.some(v=>v.plate===p))return;n.vehicles.push({...(T?{terc:true,tc:cleanTc()}:{}),plate:p,model:f.model.trim(),km:imp?0:+f.km,kind:f.kind,empresa:f.empresa.trim().toUpperCase(),...(!imp&&f.comb?{comb:f.comb}:{}),...(!imp&&f.tank!==''?{tank:+f.tank,tanks:[{from:'',cap:+f.tank}]}:{}),axles:withSpares(defAxles(),+f.spares)});n.vehicles.sort(byVeh);if(f.cc){n.alloc=n.alloc||[];n.alloc.push({id:Math.max(0,...n.alloc.map(a=>a.id))+1,plate:p,cc:f.cc,date:'',note:'Cadastro inicial'})}});close()};
+ return html`<div class="grid gap-3"><${Fld} l="Tipo de cadastro"><${Sel} v=${f.kind} on=${u('kind')} opts=${T?[['veiculo','Veículo terceirizado (conta quilometragem, km)'],['equipamento','Equipamento terceirizado (conta horímetro, horas)']]:[['veiculo','Veículo (conta quilometragem, km)'],['equipamento','Equipamento (conta horímetro, horas)'],['implemento','Implemento (sem km nem horímetro, conta por tempo)']]}/><//>
   <${Fld} l=${eq||imp?'Identificação / patrimônio':'Placa'}><${Inp} v=${f.plate} on=${u('plate')} ph=${eq?'EQ-001':imp?'IMP-001':'ABC-1D23'}/><//><${Fld} l="Modelo"><${Inp} v=${f.model} on=${u('model')}/><//>
   <${Fld} l="Empresa responsável (opcional)"><${Sel} v=${f.empresa} on=${u('empresa')} opts=${[['','Não informada'],...EMPRESAS.map(x=>[x,x]),...(f.empresa&&!EMPRESAS.includes(f.empresa)?[[f.empresa,f.empresa+' (cadastro anterior)']]:[])]}/><//>
+  ${T&&html`<div class="grid gap-3 rounded-md border border-line bg-bg p-3"><div class="font-medium text-sm">Dados do terceirizado</div>
+   <${Fld} l="Fornecedor (empresa dona)"><${Inp} v=${tc.fornecedor} on=${uT('fornecedor')} ph="Ex.: LOCADORA XYZ LTDA"/><//>
+   <${Fld} l="Contrato / nº do pedido (opcional)"><${Inp} v=${tc.contrato} on=${uT('contrato')}/><//>
+   <div class="grid grid-cols-2 gap-3"><${Fld} l="Valor do contrato (R$)"><${Inp} type="number" step="0.01" v=${tc.valor} on=${uT('valor')}/><//><${Fld} l="Cobrança"><${Sel} v=${tc.per} on=${uT('per')} opts=${TCV}/><//></div>
+   <div class="grid grid-cols-2 gap-3"><${Fld} l="Início do contrato"><${Inp} type="date" v=${tc.ini} on=${uT('ini')}/><//><${Fld} l="Fim do contrato"><${Inp} type="date" v=${tc.fim} on=${uT('fim')}/><//></div>
+   <${Fld} l="Contato do fornecedor (opcional)"><${Inp} v=${tc.contato} on=${uT('contato')} ph="Nome e telefone"/><//>
+   <${Fld} l="Observações (opcional)"><${Inp} v=${tc.obs} on=${uT('obs')}/><//></div>`}
   ${!imp&&html`<${Fld} l="Combustível"><${Sel} v=${f.comb} on=${u('comb')} opts=${[['','Não informado'],['diesel','Diesel'],['gasolina','Gasolina']]}/><//>`}
   ${!imp&&html`<${Fld} l="Capacidade do tanque de combustível (litros)"><${Inp} type="number" step="1" v=${f.tank} on=${u('tank')} ph="Ex.: 300"/><//>`}
   ${chg&&html`<div class="rounded-md border border-line bg-bg p-3 text-sm"><div class="mb-2 font-medium">A capacidade mudou de ${N(orig)} L para ${N(+f.tank)} L. O que aconteceu?</div><${Sel} v=${f.tkMode} on=${u('tkMode')} opts=${[['corrigir','Corrigir o valor cadastrado (vale para todos os abastecimentos)'],['novo','Instalação de outro tanque (vale a partir da data)']]}/>${f.tkMode==='novo'&&html`<div class="mt-2"><${Fld} l="Data da instalação do novo tanque"><${Inp} type="date" v=${f.tkDate} on=${u('tkDate')}/><//><p class="mt-1 text-xs text-mute">Abastecimentos anteriores a essa data continuam conferidos com o tanque antigo.</p></div>`}</div>`}
@@ -641,7 +662,7 @@ function VehInfo({s,plate,close,goVeh}){
  const Tl=({l,v})=>html`<div class="rounded-md border border-line p-2 text-sm"><div class="text-mute">${l}</div><b>${v}</b></div>`;
  return html`<div class="grid gap-5 md:grid-cols-5">
   <div class="md:col-span-2"><${VehMini} s=${s} v=${v} size="md"/></div>
-  <div class="md:col-span-3"><div class="font-head text-3xl font-semibold leading-none">${v.plate}</div><div class="text-mute">${v.model}${combTx(v)?' · '+combTx(v):''}</div>
+  <div class="md:col-span-3"><div class="font-head text-3xl font-semibold leading-none">${v.plate}</div><div class="text-mute">${v.model}${combTx(v)?' · '+combTx(v):''}</div>${v.terc&&html`<${TercInfo} v=${v}/>`}
    <div class="mt-3 grid grid-cols-2 gap-2"><${Tl} l=${mt(s,plate).eq?'Horímetro':'Quilometragem'} v=${mv(s,plate,v.km)}/><${Tl} l="Pneus instalados" v=${n+' de '+pos.length}/><${Tl} l="Registros no histórico" v=${Hh.length}/><${Tl} l="Gasto em pneus" v=${brl(tireSpend(s)[plate]||0)}/><${Tl} l="Serviços registrados" v=${Sv.length}/><${Tl} l="Custo de serviços" v=${brl(svCost)}/><${Tl} l="Consumo médio" v=${Fs.kmL==null?'—':mt(s,plate).eq?f2(1/Fs.kmL)+' L/h':f2(Fs.kmL)+' km/L'}/><${Tl} l="Média percorrida" v=${Fs.perMonth==null?'—':N(Math.round(Fs.perMonth))+' '+mt(s,plate).u+'/mês · '+N(Math.round(mt(s,plate).eq?Fs.perDay*10:Fs.perDay)/(mt(s,plate).eq?10:1))+' '+mt(s,plate).u+'/dia'}/>${!docExempt(v)&&html`<${Tl} l="CIV" v=${docTxt(s,plate,'CIV')}/><${Tl} l="CIPP" v=${docTxt(s,plate,'CIPP')}/>`}</div></div></div>
  <div class="mt-5"><div class="font-head text-xl font-semibold mb-2">Pneus instalados</div>
   ${pos.length?html`<div class="overflow-x-auto"><table class="tbl w-full whitespace-nowrap text-sm"><thead><tr>${['Posição','Pneu','Medida','Sulco',mt(s,plate).eq?'Horas rodadas':'Km rodado'].map(h=>html`<th key=${h} class="px-3 py-2 text-left font-medium">${h}</th>`)}</tr></thead><tbody>
@@ -1013,22 +1034,23 @@ function Fleet({s,setM}){
  const card=x=>{const eq=x.kind==='equipamento',imp=x.kind==='implemento',all=posOf(x),fill=all.filter(q=>s.tires.some(t=>t.status==='uso'&&t.plate===x.plate&&t.pos===q.key)).length;
   const row=(l,v,b)=>html`<div class="flex items-baseline justify-between gap-3 border-t border-line py-1.5 text-sm first:border-0"><span class="shrink-0 text-mute">${l}</span><span class=${'min-w-0 break-words text-right '+(b?'font-semibold':'')}>${v}</span></div>`;
   return html`<button type="button" key=${x.plate} onClick=${()=>setP(x.plate)} class=${'flex min-w-0 flex-col overflow-hidden rounded-lg border border-line bg-panel p-4 text-left hover:border-brand focus:outline-none focus:ring-2 focus:ring-accent'+(vencP.has(x.plate)?' pneu-venc':atenP.has(x.plate)?' pneu-aten':'')} aria-label=${(eq?'Equipamento ':imp?'Implemento ':'Veículo ')+x.plate+', abrir detalhes'+(vencP.has(x.plate)?'. Atenção: pneus vencidos':atenP.has(x.plate)?'. Atenção: pneus em atenção':'')}>
-   <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1"><div class="min-w-0 break-all font-head text-2xl font-semibold leading-none">${x.plate}</div><span class="shrink-0 rounded-full border border-line px-2 py-0.5 text-xs text-mute">${eq?'Equipamento':imp?'Implemento':'Veículo'}</span></div>
+   <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1"><div class="min-w-0 break-all font-head text-2xl font-semibold leading-none">${x.plate}</div><span class="shrink-0 rounded-full border border-line px-2 py-0.5 text-xs text-mute">${x.terc?(eq?'Equipamento terceirizado':'Veículo terceirizado'):eq?'Equipamento':imp?'Implemento':'Veículo'}</span></div>
    <div class="mt-1 mb-2 break-words text-sm text-mute">${x.model}</div>
-   ${row(imp?'Medição':eq?'Horímetro':'Km',imp?'Por tempo (sem km)':mv(s,x.plate,x.km),1)}${row('Empresa',x.empresa||'—')}${!imp&&row('Combustível',combTx(x)||'não informado')}${!imp&&row('Tanque',x.tank?N(x.tank)+' L':'não informado')}${(docExempt(x)?[]:DOCT).map(t=>row(t,docTxt(s,x.plate,t)))}${row('Centro de custo',ccNm(s,ccNow(s,x.plate)))}${row('Pneus instalados',fill+' de '+all.length)}
+   ${row(imp?'Medição':eq?'Horímetro':'Km',imp?'Por tempo (sem km)':mv(s,x.plate,x.km),1)}${x.terc&&row('Fornecedor',(x.tc&&x.tc.fornecedor)||'—')}${x.terc&&x.tc&&x.tc.contrato&&row('Contrato',x.tc.contrato)}${row('Empresa',x.empresa||'—')}${!imp&&row('Combustível',combTx(x)||'não informado')}${!imp&&row('Tanque',x.tank?N(x.tank)+' L':'não informado')}${(docExempt(x)?[]:DOCT).map(t=>row(t,docTxt(s,x.plate,t)))}${row('Centro de custo',ccNm(s,ccNow(s,x.plate)))}${row('Pneus instalados',fill+' de '+all.length)}
    <div class="mt-3 w-20 max-w-full self-start"><${VehMini} s=${s} v=${x}/></div></button>`};
- const nk=x=>String(x||'').toUpperCase().replace(/[^A-Z0-9]/g,''),kq=nk(q),hit=x=>!kq||nk(x.plate).includes(kq)||nk(x.model).includes(kq)||nk(x.empresa).includes(kq);
+ const nk=x=>String(x||'').toUpperCase().replace(/[^A-Z0-9]/g,''),kq=nk(q),hit=x=>!kq||nk(x.plate).includes(kq)||nk(x.model).includes(kq)||nk(x.empresa).includes(kq)||nk(x.tc&&x.tc.fornecedor).includes(kq);
  const ms=s.vehicles.filter(hit);
  const vs=ms.filter(x=>x.kind!=='equipamento'&&x.kind!=='implemento'),es=ms.filter(x=>x.kind==='equipamento'),ims=ms.filter(x=>x.kind==='implemento');
- if(!open||!v)return html`<div class="grid gap-5"><div class="flex flex-wrap items-center gap-2"><${Btn} p=${1} on=${()=>setM({k:'vehicle'})}>Novo veículo<//><${Btn} on=${()=>setM({k:'vehicle',kind:'equipamento'})}>Novo equipamento<//><${Btn} on=${()=>setM({k:'vehicle',kind:'implemento'})}>Novo implemento<//><span class="text-sm text-mute sm:ml-auto">Clique em um cadastro para ver os pneus e as informações.</span></div>
-  ${s.vehicles.length>0&&html`<div class="flex flex-wrap items-center gap-2"><div class="w-full sm:w-80"><input type="search" class=${IN} value=${q} onChange=${e=>setQ(e.target.value)} onKeyDown=${e=>{if(e.key==='Enter'&&ms.length===1){e.preventDefault();setP(ms[0].plate)}}} placeholder="Buscar cadastro (placa, modelo ou empresa)" aria-label="Buscar cadastro na Frota" autoComplete="off"/></div>${kq&&html`<span class="text-sm text-mute" role="status">${ms.length?ms.length+' encontrado'+(ms.length>1?'s':'')+(ms.length===1?' · Enter abre':''):'Nenhum resultado'}</span>`}</div>`}
-  ${!s.vehicles.length&&html`<${Empty}>Nenhum veículo ou equipamento cadastrado ainda. Use os botões acima para começar.<//>`}
-  ${vs.length>0&&html`<section><h2 class="mb-2 font-head text-xl font-semibold">Veículos <span class="text-base font-normal text-mute">(${vs.length})</span></h2><div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">${vs.map(card)}</div></section>`}
-  ${es.length>0&&html`<section><h2 class="mb-2 font-head text-xl font-semibold">Equipamentos <span class="text-base font-normal text-mute">(${es.length})</span></h2><div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">${es.map(card)}</div></section>`}
+ if(!open||!v)return html`<div class="grid gap-5"><div class="flex flex-wrap items-center gap-2"><${Btn} p=${1} on=${()=>setM({k:'vehicle'})}>${s.terc?'Novo veículo terceirizado':'Novo veículo'}<//><${Btn} on=${()=>setM({k:'vehicle',kind:'equipamento'})}>${s.terc?'Novo equipamento terceirizado':'Novo equipamento'}<//>${!s.terc&&html`<${Btn} on=${()=>setM({k:'vehicle',kind:'implemento'})}>Novo implemento<//>`}<span class="text-sm text-mute sm:ml-auto">Clique em um cadastro para ver os pneus e as informações.</span></div>
+  ${s.vehicles.length>0&&html`<div class="flex flex-wrap items-center gap-2"><div class="w-full sm:w-80"><input type="search" class=${IN} value=${q} onChange=${e=>setQ(e.target.value)} onKeyDown=${e=>{if(e.key==='Enter'&&ms.length===1){e.preventDefault();setP(ms[0].plate)}}} placeholder=${s.terc?'Buscar cadastro (placa, modelo, empresa ou fornecedor)':'Buscar cadastro (placa, modelo ou empresa)'} aria-label="Buscar cadastro na Frota" autoComplete="off"/></div>${kq&&html`<span class="text-sm text-mute" role="status">${ms.length?ms.length+' encontrado'+(ms.length>1?'s':'')+(ms.length===1?' · Enter abre':''):'Nenhum resultado'}</span>`}</div>`}
+  ${!s.vehicles.length&&html`<${Empty}>${s.terc?'Nenhum veículo ou equipamento terceirizado cadastrado ainda. Use os botões acima para começar.':'Nenhum veículo ou equipamento cadastrado ainda. Use os botões acima para começar.'}<//>`}
+  ${vs.length>0&&html`<section><h2 class="mb-2 font-head text-xl font-semibold">${s.terc?'Veículos terceirizados':'Veículos'} <span class="text-base font-normal text-mute">(${vs.length})</span></h2><div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">${vs.map(card)}</div></section>`}
+  ${es.length>0&&html`<section><h2 class="mb-2 font-head text-xl font-semibold">${s.terc?'Equipamentos terceirizados':'Equipamentos'} <span class="text-base font-normal text-mute">(${es.length})</span></h2><div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">${es.map(card)}</div></section>`}
   ${ims.length>0&&html`<section><h2 class="mb-2 font-head text-xl font-semibold">Implementos <span class="text-base font-normal text-mute">(${ims.length})</span></h2><div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">${ims.map(card)}</div></section>`}</div>`;
  return html`<div class="flex flex-wrap items-center gap-2 mb-4"><${Btn} on=${()=>setOpen(false)}>← Todos os cadastros<//>
   <div class="sm:ml-auto flex flex-wrap gap-2"><${Btn} p=${1} on=${()=>setM({k:'install',plate:v.plate})}>Instalar pneu<//><${Btn} on=${()=>setM({k:'remove'})}>Retirar pneu<//></div></div>
  <div class="mb-4"><span class="font-head text-3xl font-semibold">${v.plate}</span> <span class="text-mute">${v.model}${combTx(v)?' · '+combTx(v):''} · ${v.kind==='implemento'?'Implemento · sem km nem horímetro (contagem por tempo)':(v.kind==='equipamento'?'Equipamento · horímetro ':'')+mv(s,v.plate,v.km)}</span><div class="mt-1 flex flex-wrap items-center gap-2 text-sm"><span class="text-mute">Empresa responsável:</span><b>${v.empresa||'—'}</b>${v.kind!=='implemento'&&html`<span class="text-mute">· Tanque:</span><b>${v.tank?N(v.tank)+' L':'não informado'}</b>`}<${Btn} sm=${1} on=${()=>setM({k:'vedit',plate:v.plate})}>Editar cadastro<//></div>
+ ${v.terc&&html`<${TercInfo} v=${v}/>`}
  <div class="mt-1 flex flex-wrap items-center gap-2 text-sm"><span class="text-mute">Centro de custo:</span><b>${ccNm(s,ccNow(s,v.plate))}</b><${Btn} sm=${1} on=${()=>setM({k:'transf',plates:[v.plate]})}>Transferir<//></div></div>
  <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">${posOf(v).map(({key:p})=>{const t=s.tires.find(x=>x.status==='uso'&&x.plate===v.plate&&x.pos===p);
   return html`<div key=${p} class=${'rounded-lg p-4 bg-panel '+(t?'border border-line':'border border-dashed border-line')}><div class="font-head text-lg font-semibold">${p}</div>
@@ -2637,9 +2659,9 @@ function appIcon(){const c=document.createElement('canvas');c.width=c.height=256
  g.lineWidth=12;g.strokeStyle='#16181B';g.beginPath();g.arc(128,128,28,0,Math.PI*2);g.stroke();g.fillStyle='#16181B';g.beginPath();g.arc(128,128,8,0,Math.PI*2);g.fill();
  return c.toDataURL('image/png')}
 function App({init,sync,remote}={}){
- const [s,setS]=useState(()=>init?migrate(JSON.parse(JSON.stringify(init))):load());const [tab,setTab]=useState('painel');const [m,setM]=useState(null);const [conf,setConf]=useState(false);const [desk,setDesk]=useState(null);const [inst,setInst]=useState('');const [sel,setSel]=useState('');const [dl,setDl]=useState(false);const [bk,setBk]=useState(null);const [bmsg,setBmsg]=useState('');
+ const [s,setS]=useState(()=>init?migrate(JSON.parse(JSON.stringify(init))):load());const [tab,setTab]=useState('painel');const [m,setM]=useState(null);const [conf,setConf]=useState(false);const [desk,setDesk]=useState(null);const [inst,setInst]=useState('');const [sel,setSel]=useState('');const [dl,setDl]=useState(false);const [bk,setBk]=useState(null);const [bmsg,setBmsg]=useState('');const [tsub,setTsub]=useState('frota');
  useEffect(()=>{let ok=true;try{if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{if(ok)setDl(d||false)},()=>{if(ok)setDl(false)});else setDl(false)}catch(e){setDl(false)}return()=>{ok=false}},[]);
- const goVeh=pl=>{setSel(pl);setTab('aplic')};
+ const goVeh=pl=>{setSel(pl);if(tab==='terc')setTsub('aplic');else setTab('aplic')};
  const role=sync?sync.role:'administrador',ro=role==='consulta',adm=role==='administrador';const [note,setNote]=useState('');
  const warn=t=>{setNote(t);clearTimeout(window.__nt);window.__nt=setTimeout(()=>setNote(''),4000)};
  const WR=['tire','importxml','fuel','svc','vehicle','install','remove','swap','rotate','editinst','past','transf','vedit','pdfinst','doc'];
@@ -2650,15 +2672,18 @@ function App({init,sync,remote}={}){
  useEffect(()=>{let ok=true;try{if(window.claude&&window.claude.use)window.claude.use('desktop').then(d=>{if(!ok||!d)return;setDesk(d);try{d.install.state().then(st=>{if(ok)setInst(st)},()=>{})}catch(e){}try{if(d.app&&d.app.dock)d.app.dock.setIcon(appIcon()).catch(()=>{})}catch(e){}},()=>{})}catch(e){}return()=>{ok=false}},[]);
  const mut=fn=>{if(ro){warn('Seu perfil é somente consulta: não é possível lançar ou alterar dados.');return}setS(p=>{const n=JSON.parse(JSON.stringify(p));fn(n);return n})};
  const close=()=>setM(null);
+ const sO=useMemo(()=>scopeS(s,false),[s]),sT=useMemo(()=>scopeS(s,true),[s]);
+ const mutT=fn=>mut(n=>{const bv=new Set(n.vehicles.map(v=>v.plate)),bt=new Set(n.tires.map(x=>x.id));fn(n);n.vehicles.forEach(v=>{if(!bv.has(v.plate))v.terc=true});n.tires.forEach(x=>{if(!bt.has(x.id))x.terc=true})});
+ const terc=tab==='terc',sc=terc?sT:sO,mu=terc?mutT:mut,view=terc?tsub:tab;
  const exportBk=async()=>{try{await dl.save({filename:'backup-frota-'+today()+'.json',data:new Blob([JSON.stringify({app:'controle-pneus',versao:1,dados:s})],{type:'application/json'})});setBmsg('Backup salvo.')}catch(e){setBmsg(e&&e.code==='declined'?'Download cancelado.':'Não foi possível salvar o backup.')}};
  const pickBk=e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(String(r.result)),d=j&&j.dados?j.dados:j;if(!d||!Array.isArray(d.vehicles)||!Array.isArray(d.tires))throw 0;setBk({d,name:f.name,v:d.vehicles.length,t:d.tires.length});setBmsg('')}catch(x){setBk(null);setBmsg('Arquivo inválido: use um backup gerado por este sistema.')}};r.onerror=()=>setBmsg('Não foi possível ler o arquivo.');r.readAsText(f)};
- const tabs=[['painel','Painel','grid'],['pneus','Pneus','tire'],['frota','Frota','truck'],['aplic','Aplicação','axle'],['hist','Histórico','clock'],['fuel','Abastecimentos','fuel'],['serv','Serviços','wrench'],['docs','Documentos','docs'],['bi','Análises','chart'],['obras','Centros de custo','building'],['mec','Mecânicos','users'],['rel','Relatórios','chart'],...(sync&&sync.role==='administrador'?[['usr','Usuários','users']]:[])];
- const subs={usr:'Quem acessa o sistema e o que cada perfil pode fazer',mec:'Cadastro, ponto diário, atestados, folgas, ferramentas, férias, termos e análise de assiduidade',docs:'CIV e CIPP: datas executadas, vencimentos e alertas no card do veículo',bi:'Painel de análises com filtros: gastos, abastecimentos, consumo e serviços',painel:'Visão geral da frota',pneus:'Cadastro e situação de cada pneu',frota:'Veículos e equipamentos: posições, km e horímetro',aplic:'Eixos do veículo e substituição de pneus',hist:'Trocas, rodízios e registros anteriores',fuel:'Abastecimentos, km atualizado e média percorrida por veículo',serv:'Alinhamento, balanceamento, rodízio e manutenção por veículo',obras:'Obras: aloque veículos e equipamentos, transfira e emita custos por obra',rel:'Trocas, custos e valores dos pneus em gráficos'};
+ const tabs=[['painel','Painel','grid'],['pneus','Pneus','tire'],['frota','Frota','truck'],['aplic','Aplicação','axle'],['hist','Histórico','clock'],['fuel','Abastecimentos','fuel'],['serv','Serviços','wrench'],['docs','Documentos','docs'],['bi','Análises','chart'],['obras','Centros de custo','building'],['mec','Mecânicos','users'],['rel','Relatórios','chart'],['terc','Terceirizados','truck'],...(sync&&sync.role==='administrador'?[['usr','Usuários','users']]:[])];
+ const subs={usr:'Quem acessa o sistema e o que cada perfil pode fazer',terc:'Veículos e equipamentos terceirizados, separados da frota própria',mec:'Cadastro, ponto diário, atestados, folgas, ferramentas, férias, termos e análise de assiduidade',docs:'CIV e CIPP: datas executadas, vencimentos e alertas no card do veículo',bi:'Painel de análises com filtros: gastos, abastecimentos, consumo e serviços',painel:'Visão geral da frota',pneus:'Cadastro e situação de cada pneu',frota:'Veículos e equipamentos: posições, km e horímetro',aplic:'Eixos do veículo e substituição de pneus',hist:'Trocas, rodízios e registros anteriores',fuel:'Abastecimentos, km atualizado e média percorrida por veículo',serv:'Alinhamento, balanceamento, rodízio e manutenção por veículo',obras:'Obras: aloque veículos e equipamentos, transfira e emita custos por obra',rel:'Trocas, custos e valores dos pneus em gráficos'};
  const cur=tabs.find(t=>t[0]===tab);
- const al=alertsOf(s).length;
+ const al=alertsOf(sc).length;
  useEffect(()=>{try{if(desk&&desk.app&&desk.app.dock)desk.app.dock.setBadge(al?String(al):'').catch(()=>{})}catch(e){}},[desk,al]);
  const instalar=()=>{try{desk.install.request().then(r=>{if(r==='installed')setInst('installed')},()=>{})}catch(e){}};
- const titles={doc:m&&m.doc?'Editar documento':'Lançar documento',fuel:m&&m.fuel?'Editar abastecimento':'Registrar abastecimento',svc:m&&m.svc?'Editar serviço':'Registrar serviço',importxml:'Importar pneus do Excel',pdftire:'Cadastrar pneus a partir de PDF',pdfinst:'Instalar pneus a partir de PDF',tire:m&&m.t?'Editar pneu '+m.t.id:'Cadastrar pneu',vehicle:m&&m.kind==='equipamento'?'Novo equipamento':m&&m.kind==='implemento'?'Novo implemento':'Novo veículo',vedit:'Editar cadastro',transf:'Transferir para centro de custo',install:'Instalar pneu',remove:'Retirar pneu',swap:'Registrar troca',rotate:'Registrar rodízio',past:'Registrar evento anterior',vinfo:'Veículo '+(m&&m.plate||''),editinst:'Corrigir instalação',thist:m&&m.t?'Histórico do pneu '+m.t.id:''};
+ const titles={doc:m&&m.doc?'Editar documento':'Lançar documento',fuel:m&&m.fuel?'Editar abastecimento':'Registrar abastecimento',svc:m&&m.svc?'Editar serviço':'Registrar serviço',importxml:'Importar pneus do Excel',pdftire:'Cadastrar pneus a partir de PDF',pdfinst:'Instalar pneus a partir de PDF',tire:m&&m.t?'Editar pneu '+m.t.id:'Cadastrar pneu',vehicle:terc?(m&&m.kind==='equipamento'?'Novo equipamento terceirizado':'Novo veículo terceirizado'):m&&m.kind==='equipamento'?'Novo equipamento':m&&m.kind==='implemento'?'Novo implemento':'Novo veículo',vedit:'Editar cadastro',transf:'Transferir para centro de custo',install:'Instalar pneu',remove:'Retirar pneu',swap:'Registrar troca',rotate:'Registrar rodízio',past:'Registrar evento anterior',vinfo:'Veículo '+(m&&m.plate||''),editinst:'Corrigir instalação',thist:m&&m.t?'Histórico do pneu '+m.t.id:''};
  const hoje=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
  return html`<div class="min-h-screen lg:flex font-body">${note&&html`<div class="fixed left-1/2 top-3 z-50 -translate-x-1/2 rounded-md border border-warn bg-panel px-4 py-2 text-sm shadow" role="alert">${note}</div>`}
   <aside class="shrink-0 flex flex-col bg-[#131416] text-[#E6E8EB] lg:w-60 lg:h-screen lg:sticky lg:top-0">
@@ -2666,49 +2691,50 @@ function App({init,sync,remote}={}){
     <div class="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-accent" style=${{color:'#16181B'}}><${TireIcon} s=${28}/></div>
     <div><div class="font-head text-xl font-semibold leading-none">Frota 360</div><div class="text-xs text-[#9AA1AB] mt-1">Gestão de frota</div></div></div>
    <nav class="flex lg:flex-col gap-1 px-2 pb-2 lg:py-3 overflow-x-auto lg:overflow-visible" aria-label="Seções">${tabs.map(t=>html`<button key=${t[0]} onClick=${()=>setTab(t[0])} aria-current=${tab===t[0]?'page':undefined} class=${'flex items-center gap-3 rounded-md px-3 py-2 text-left font-medium whitespace-nowrap '+(tab===t[0]?'bg-accent text-onaccent':'text-[#C5CAD1] hover:bg-white/10')}><${Ico} n=${t[2]}/>${t[1]}</button>`)}</nav>
-   <div class="hidden lg:block mt-auto border-t border-white/10 p-4 text-xs text-[#9AA1AB]">${s.tires.length} pneus cadastrados<br/>${s.vehicles.length} veículos${inst==='available'&&html`<button type="button" onClick=${instalar} class="mt-3 block w-full rounded-md border border-accent px-3 py-2 text-left font-medium text-accent">Instalar como aplicativo</button>`}</div>
+   <div class="hidden lg:block mt-auto border-t border-white/10 p-4 text-xs text-[#9AA1AB]">${sO.tires.length} pneus cadastrados<br/>${sO.vehicles.length} veículos<br/>${sT.vehicles.length} terceirizados${inst==='available'&&html`<button type="button" onClick=${instalar} class="mt-3 block w-full rounded-md border border-accent px-3 py-2 text-left font-medium text-accent">Instalar como aplicativo</button>`}</div>
   </aside>
   <div class="flex-1 min-w-0">
    <header class="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-panel px-4 lg:px-8 py-4">
     <div><h1 class="font-head text-3xl font-semibold leading-none">${cur[1]}</h1><p class="mt-1 text-sm text-mute">${subs[tab]}</p></div>
-    <div class="flex flex-wrap items-center gap-3 text-sm"><${Search} s=${s} onVeh=${goVeh} onTire=${t=>setM({k:'thist',t})}/><button onClick=${()=>setTab('painel')} class=${'flex items-center gap-2 rounded-md border px-3 py-1.5 '+(al?'border-warn text-warn':'border-line text-mute')}><i class="inline-block h-2 w-2 rounded-full" style=${{background:al?'var(--warn)':'var(--ok)'}}></i>${al?al+(al===1?' alerta de troca':' alertas de troca'):'Sem alertas'}</button><span class="hidden sm:inline text-mute">${hoje}</span></div></header>
+    <div class="flex flex-wrap items-center gap-3 text-sm"><${Search} s=${sc} onVeh=${goVeh} onTire=${t=>setM({k:'thist',t})}/><button onClick=${()=>{if(terc)setTsub('painel');else setTab('painel')}} class=${'flex items-center gap-2 rounded-md border px-3 py-1.5 '+(al?'border-warn text-warn':'border-line text-mute')}><i class="inline-block h-2 w-2 rounded-full" style=${{background:al?'var(--warn)':'var(--ok)'}}></i>${al?al+(al===1?' alerta de troca':' alertas de troca'):'Sem alertas'}</button><span class="hidden sm:inline text-mute">${hoje}</span></div></header>
    <main class="mx-auto w-full max-w-6xl px-4 lg:px-8 py-6">
-    ${tab==='painel'&&html`<${Dashboard} s=${s} go=${setTab} setM=${setMg}/>`}
+    ${terc&&html`<nav class="mb-5 flex gap-1 overflow-x-auto rounded-lg border border-line bg-panel p-1" aria-label="Seções dos terceirizados">${TSUB.map(x=>html`<button key=${x[0]} onClick=${()=>setTsub(x[0])} aria-current=${tsub===x[0]?'page':undefined} class=${'whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium '+(tsub===x[0]?'bg-accent text-onaccent':'text-mute hover:bg-bg')}>${x[1]}</button>`)}</nav>`}
+    ${view==='painel'&&html`<${Dashboard} key=${terc?'t':'o'} s=${sc} go=${terc?setTsub:setTab} setM=${setMg}/>`}
     ${tab==='painel'&&sync&&html`<${AcessosPainel} sync=${sync} go=${setTab}/>`}
-    ${tab==='pneus'&&html`<${Tires} s=${s} mut=${mut} setM=${setMg}/>`}
-    ${tab==='frota'&&html`<${Fleet} s=${s} setM=${setMg}/>`}
-    ${tab==='aplic'&&html`<${Aplicacao} key=${sel} s=${s} mut=${mut} setM=${setMg} initPlate=${sel}/>`}
-    ${tab==='hist'&&html`<${History} s=${s} mut=${mut} setM=${setMg}/>`}
-    ${tab==='fuel'&&html`<${Abastecimentos} s=${s} mut=${mut} setM=${setMg}/>`}
-    ${tab==='serv'&&html`<${Servicos} s=${s} mut=${mut} setM=${setMg}/>`}
-    ${tab==='docs'&&html`<${Documentos} s=${s} mut=${mut} setM=${setMg}/>`}
-    ${tab==='bi'&&html`<${Boundary} key=${'bi'}><${Analise} s=${s}/><//>`}
-    ${tab==='obras'&&html`<${Obras} s=${s} mut=${mut}/>`}
-    ${tab==='mec'&&html`<${Boundary} key=${'mec'}><${Mecanicos} s=${s} mut=${mut}/><//>`}
-    ${tab==='rel'&&html`<${Relatorios} s=${s}/>`}
+    ${view==='pneus'&&html`<${Tires} key=${terc?'t':'o'} s=${sc} mut=${mu} setM=${setMg}/>`}
+    ${view==='frota'&&html`<${Fleet} key=${terc?'t':'o'} s=${sc} setM=${setMg}/>`}
+    ${view==='aplic'&&html`<${Aplicacao} key=${(terc?'t':'o')+sel} s=${sc} mut=${mu} setM=${setMg} initPlate=${sel}/>`}
+    ${view==='hist'&&html`<${History} key=${terc?'t':'o'} s=${sc} mut=${mu} setM=${setMg}/>`}
+    ${view==='fuel'&&html`<${Abastecimentos} key=${terc?'t':'o'} s=${sc} mut=${mu} setM=${setMg}/>`}
+    ${view==='serv'&&html`<${Servicos} key=${terc?'t':'o'} s=${sc} mut=${mu} setM=${setMg}/>`}
+    ${view==='docs'&&html`<${Documentos} key=${terc?'t':'o'} s=${sc} mut=${mu} setM=${setMg}/>`}
+    ${view==='bi'&&html`<${Boundary} key=${(terc?'t':'o')+'bi'}><${Analise} s=${sc}/><//>`}
+    ${view==='obras'&&html`<${Obras} key=${terc?'t':'o'} s=${sc} mut=${mu}/>`}
+    ${view==='mec'&&html`<${Boundary} key=${'mec'}><${Mecanicos} s=${s} mut=${mut}/><//>`}
+    ${view==='rel'&&html`<${Relatorios} key=${terc?'t':'o'} s=${sc}/>`}
     ${tab==='usr'&&adm&&sync&&html`<${Usuarios} sb=${sync.sb} me=${sync.email}/>`}
     <footer class="mt-10 text-xs text-mute">${sync?'Dados salvos no Supabase e compartilhados com os usuários autorizados.':'Dados salvos neste navegador.'} ${dl&&html`<button class="underline mr-3" onClick=${exportBk}>Exportar backup</button>`}${adm&&html`<label class="underline cursor-pointer mr-3">Importar backup<input type="file" accept=".json,application/json" class="sr-only" onChange=${pickBk}/></label>`}${bmsg&&html`<span class="mr-3" role="status">${bmsg}</span>`}${bk&&html`<span class="mr-3">Substituir todos os dados atuais por ${bk.name} (${bk.v} veículos, ${bk.t} pneus)? <button class="underline text-bad" onClick=${()=>{setS(migrate(JSON.parse(JSON.stringify(bk.d))));setBk(null);setBmsg('Backup importado.')}}>Sim, substituir</button> <button class="underline" onClick=${()=>setBk(null)}>Cancelar</button></span>`}${!adm?'':conf?html`${sync?'Apagar os dados de TODOS os usuários?':'Apagar todos os pneus, veículos e histórico?'} <button class="underline text-bad" onClick=${()=>{setS(fresh());setConf(false)}}>Sim, apagar tudo</button> <button class="underline" onClick=${()=>setConf(false)}>Cancelar</button>`:html`<button class="underline" onClick=${()=>setConf(true)}>Apagar todos os dados</button>`}</footer>
    </main></div>
   <${BackTop}/>
   ${m&&html`<${Modal} title=${titles[m.k]} close=${close} wide=${m.k==='vinfo'||m.k==='tire'||m.k==='importxml'||m.k==='pdfinst'||m.k==='pdftire'}>
-   ${m.k==='tire'&&html`<${TireForm} init=${m.t} s=${s} mut=${mut} close=${close}/>`}
-   ${m.k==='importxml'&&html`<${ImportXml} s=${s} mut=${mut} close=${close}/>`}
-   ${m.k==='pdfinst'&&html`<${PdfInstall} s=${s} mut=${mut} close=${close}/>`}
-   ${m.k==='pdftire'&&html`<${PdfCadastro} s=${s} mut=${mut} close=${close}/>`}
-   ${m.k==='fuel'&&html`<${AbastForm} s=${s} mut=${mut} close=${close} init=${m.fuel} plate=${m.plate}/>`}
-   ${m.k==='doc'&&html`<${DocForm} s=${s} mut=${mut} close=${close} init=${m.doc} plate=${m.plate} type=${m.type}/>`}
-   ${m.k==='svc'&&html`<${ServicoForm} s=${s} mut=${mut} close=${close} init=${m.svc} plate=${m.plate}/>`}
-   ${m.k==='vehicle'&&html`<${VehicleForm} s=${s} mut=${mut} close=${close} kind=${m.kind}/>`}
-   ${m.k==='vedit'&&html`<${VehicleForm} s=${s} mut=${mut} close=${close} init=${s.vehicles.find(x=>x.plate===m.plate)}/>`}
-   ${m.k==='transf'&&html`<${TransfForm} s=${s} mut=${mut} close=${close} plates=${m.plates}/>`}
-   ${m.k==='install'&&(s.vehicles.length?html`<${InstallForm} s=${s} mut=${mut} close=${close} plate=${m.plate} pos=${m.pos}/>`:html`<p class="text-sm">Cadastre um veículo antes de instalar pneus.</p>`)}
-   ${m.k==='remove'&&html`<${RemoveForm} s=${s} mut=${mut} close=${close} tire=${m.tire}/>`}
-   ${m.k==='swap'&&html`<${SwapForm} s=${s} mut=${mut} close=${close} tire=${m.tire}/>`}
-   ${m.k==='rotate'&&html`<${RotateForm} s=${s} mut=${mut} close=${close} tire=${m.tire}/>`}
-   ${m.k==='editinst'&&html`<${EditInstForm} s=${s} mut=${mut} close=${close} tire=${m.tire}/>`}
-   ${m.k==='vinfo'&&html`<${VehInfo} s=${s} plate=${m.plate} close=${close} goVeh=${goVeh}/>`}
-   ${m.k==='past'&&html`<${PastForm} s=${s} mut=${mut} close=${close} tire=${m.tire}/>`}
-   ${m.k==='thist'&&html`<${TireHist} s=${s} t=${m.t} setM=${setMg} close=${close}/>`}
+   ${m.k==='tire'&&html`<${TireForm} init=${m.t} s=${sc} mut=${mu} close=${close}/>`}
+   ${m.k==='importxml'&&html`<${ImportXml} s=${sc} mut=${mu} close=${close}/>`}
+   ${m.k==='pdfinst'&&html`<${PdfInstall} s=${sc} mut=${mu} close=${close}/>`}
+   ${m.k==='pdftire'&&html`<${PdfCadastro} s=${sc} mut=${mu} close=${close}/>`}
+   ${m.k==='fuel'&&html`<${AbastForm} s=${sc} mut=${mu} close=${close} init=${m.fuel} plate=${m.plate}/>`}
+   ${m.k==='doc'&&html`<${DocForm} s=${sc} mut=${mu} close=${close} init=${m.doc} plate=${m.plate} type=${m.type}/>`}
+   ${m.k==='svc'&&html`<${ServicoForm} s=${sc} mut=${mu} close=${close} init=${m.svc} plate=${m.plate}/>`}
+   ${m.k==='vehicle'&&html`<${VehicleForm} s=${sc} mut=${mu} close=${close} kind=${m.kind} terc=${terc}/>`}
+   ${m.k==='vedit'&&html`<${VehicleForm} s=${sc} mut=${mu} close=${close} init=${sc.vehicles.find(x=>x.plate===m.plate)}/>`}
+   ${m.k==='transf'&&html`<${TransfForm} s=${sc} mut=${mu} close=${close} plates=${m.plates}/>`}
+   ${m.k==='install'&&(sc.vehicles.length?html`<${InstallForm} s=${sc} mut=${mu} close=${close} plate=${m.plate} pos=${m.pos}/>`:html`<p class="text-sm">Cadastre um veículo antes de instalar pneus.</p>`)}
+   ${m.k==='remove'&&html`<${RemoveForm} s=${sc} mut=${mu} close=${close} tire=${m.tire}/>`}
+   ${m.k==='swap'&&html`<${SwapForm} s=${sc} mut=${mu} close=${close} tire=${m.tire}/>`}
+   ${m.k==='rotate'&&html`<${RotateForm} s=${sc} mut=${mu} close=${close} tire=${m.tire}/>`}
+   ${m.k==='editinst'&&html`<${EditInstForm} s=${sc} mut=${mu} close=${close} tire=${m.tire}/>`}
+   ${m.k==='vinfo'&&html`<${VehInfo} s=${sc} plate=${m.plate} close=${close} goVeh=${goVeh}/>`}
+   ${m.k==='past'&&html`<${PastForm} s=${sc} mut=${mu} close=${close} tire=${m.tire}/>`}
+   ${m.k==='thist'&&html`<${TireHist} s=${sc} t=${m.t} setM=${setMg} close=${close}/>`}
   <//>`}</div>`}
 const CFG=window.FROTA_CONFIG||{};
 const RECOV=/type=recovery/.test(location.hash+location.search);
